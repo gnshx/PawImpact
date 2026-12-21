@@ -1,5 +1,6 @@
 """Build portable notebook from exact runtime code or check parity and execute."""
 
+import json
 import sys
 from hashlib import sha256
 from pathlib import Path
@@ -16,18 +17,33 @@ study = (
 )
 source = policy + "\n" + study
 digest = sha256(source.encode()).hexdigest()
+manifest = {
+    "source_sha256": digest,
+    "policy_sha256": sha256(policy.encode()).hexdigest(),
+    "version": "B2-v1",
+    "provenance": "synthetic",
+    "allocation_seed": 21,
+    "ranking_seeds": [31, 47],
+    "queries_per_split": 100,
+    "candidates_per_query": 25,
+    "features": ["id", "species", "goal", "raised", "age_days"],
+}
+target = Path("ml/manifest.json")
 if "--build" in sys.argv:
+    target.write_text(json.dumps(manifest, indent=2) + "\n")
     book = nb.v4.new_notebook(
         cells=[
             nb.v4.new_markdown_cell(
-                "# PawImpact · synthetic allocation study\nPython 3.12+, standard library. No personal data or training. Seed 21, 200 paired trials of 50 independent requests. Compare utilization and coverage under a 15,000 sen budget and 1,000 sen cap. Gap is measured after direct funding. Larger grant-weighted gaps indicate targeting, not welfare or conversion. Uniform independent draws ignore repeat donors and selection. No holdout needed for fixed policy checks.\n\nSource SHA256 "
+                "# PawImpact · synthetic allocation study\nPython 3.12+, standard library. No personal data or training. Seed 21, 200 paired trials of 50 independent requests. Compare utilization and coverage under a 15,000 sen budget and 1,000 sen cap. Gap is measured after direct funding. Larger grant-weighted gaps indicate targeting, not welfare or conversion. Uniform independent draws ignore repeat donors and selection. Ranking checks use disjoint synthetic query and candidate IDs with independent random seeds 31 and 47. Compare newest, largest remaining gap and fixed B2 on identical 25-item pools per query. Top-five preference and need shares measure mechanical behavior only. Uniform species, age and funding draws do not represent real shelters. No learning or tuning.\n\nSource SHA256 "
                 + digest
             ),
             nb.v4.new_code_cell(source),
         ]
     )
     nb.write(book, path)
+assert json.loads(target.read_text()) == manifest
 book = nb.read(path, as_version=4)
 assert book.cells[1].source == source and digest in book.cells[0].source
 NotebookClient(book, kernel_name="python3").execute()
-print(book.cells[1].outputs[0].text)
+for output in book.cells[1].outputs:
+    print(output.text)

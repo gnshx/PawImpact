@@ -1,0 +1,20 @@
+{
+  "source_sha256": "b100abcc507bc02df0eabf1e936f2fddff6acb17b8627870e42af6ed90ead420",
+  "policy_sha256": "dc25ecd0cd2c5462ecee16be3da4fe093b17d9c774d6a61da3a0520620aa2cf3",
+  "version": "B2-v1",
+  "provenance": "synthetic",
+  "allocation_seed": 21,
+  "ranking_seeds": [
+    31,
+    47
+  ],
+  "queries_per_split": 100,
+  "candidates_per_query": 25,
+  "features": [
+    "id",
+    "species",
+    "goal",
+    "raised",
+    "age_days"
+  ]
+}

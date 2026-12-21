@@ -7,7 +7,55 @@ from time import perf_counter_ns
 from apps.api.policy import award, rank
 
 
+def scenarios(seed):
+    rng = Random(seed)
+    for query in range(100):
+        pool = [
+            {
+                "id": f"{seed}-{query}-{i}",
+                "goal": 10000,
+                "raised": rng.randrange(10000),
+                "age_days": rng.randrange(60),
+                "species": rng.choice(["Dog", "Cat"]),
+            }
+            for i in range(25)
+        ]
+        yield rng.choice(["Dog", "Cat"]), pool
+
+
+def comparisons():
+    strategies = {
+        "B0": lambda row, p: (row["age_days"], row["id"]),
+        "B1": lambda row, p: (row["raised"], row["id"]),
+        "B2": rank,
+    }
+    seen = set()
+    for split, seed in [("development", 31), ("holdout", 47)]:
+        results = {name: [] for name in strategies}
+        for pref, pool in scenarios(seed):
+            ids = {r["id"] for r in pool}
+            assert len(ids) == 25 and ids.isdisjoint(seen)
+            seen.update(ids)
+            for name, score in strategies.items():
+                top = sorted(pool, key=lambda row: score(row, pref))[:5]
+                results[name].append(
+                    (
+                        mean(r["species"] == pref for r in top),
+                        mean(1 - r["raised"] / r["goal"] for r in top),
+                        mean(r["age_days"] for r in top),
+                    )
+                )
+        for name, values in results.items():
+            print(
+                split,
+                name,
+                "preference share, gap share, age days",
+                *[round(mean(column), 4) for column in zip(*values)],
+            )
+
+
 def experiment():
+    comparisons()
     rng = Random(21)
     results = {k: [] for k in ["none", "arrival", "largest gap"]}
     for _ in range(200):
