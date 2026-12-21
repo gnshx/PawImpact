@@ -25,3 +25,16 @@ def test_fallback():
     assert rank(row, "unknown") == rank(row) == (-0.4, "1")
     assert rank(dict(row, species="Cat"), "Cat") < rank(row, "Cat")
     assert award(100, 0, 100, 100) == 0
+
+
+def test_optimal_against_enumeration():
+    from itertools import product
+
+    from apps.api.policy import waterfill
+
+    for caps in product(range(4), repeat=3):
+        choices = list(product(*(range(cap + 1) for cap in caps)))
+        for budget in range(10):
+            expected = max(sorted(x) for x in choices if sum(x) <= budget)
+            assert sorted(waterfill(caps, budget)) == expected
+    assert waterfill([4, 4, 4], 5) == [2, 2, 1]

@@ -22,6 +22,8 @@ for (const width of [360, 768, 1440]) {
     await page.getByLabel("Reason").fill("Estimate checked");
     await click("Record decision");
     await click("Sponsor");
+    await click("Preview match");
+    await expect(page.getByText(/Max-min preview only/)).toBeVisible();
     await click("Activate simulated fund");
     await expect(page.getByText("RM 50.00 available")).toBeVisible();
     await click("Discover");

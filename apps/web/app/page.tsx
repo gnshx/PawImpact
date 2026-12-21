@@ -107,7 +107,12 @@ export default function Page() {
     [search, setSearch] = useState(""),
     [items, setItems] = useState([]),
     [issues, setIssues] = useState([]),
-    [estimate, setEstimate] = useState<number>(),
+    [mixed, setMixed] = useState(false),
+    [estimate, setEstimate] = useState<{
+      estimate: number;
+      arrival: number[];
+      balanced: number[];
+    }>(),
     [rows, setRows] = useState<Case[]>([]),
     [fund, setFund] = useState<Fund>(),
     [selected, select] = useState<Case>(),
@@ -128,14 +133,17 @@ export default function Page() {
       setBusy(false);
     }
   }
-  async function load(k: Keys, r: Role, p = pref) {
+  async function load(k: Keys, r: Role, p = pref, m = mixed) {
     setItems(await api("dashboard", k[r]));
     if (r === "reviewer")
       setIssues(await api("review/reconciliation/run", k[r], {}));
     if (r === "sponsor") setFund(await api("sponsor/funds", k[r]));
     else
       setRows(
-        await api(r === "donor" ? "campaigns?preference=" + p : "work", k[r]),
+        await api(
+          r === "donor" ? "campaigns?preference=" + p + "&mixed=" + m : "work",
+          k[r],
+        ),
       );
   }
   useEffect(() => {
@@ -445,12 +453,10 @@ export default function Page() {
                       const f = new FormData(form);
                       run(async () =>
                         setEstimate(
-                          (
-                            await api("sponsor/preview", keys!.sponsor, {
-                              budget: sen(f.get("budget")),
-                              cap: sen(f.get("cap")),
-                            })
-                          ).estimate,
+                          await api("sponsor/preview", keys!.sponsor, {
+                            budget: sen(f.get("budget")),
+                            cap: sen(f.get("cap")),
+                          }),
                         ),
                       );
                     }}
@@ -460,7 +466,20 @@ export default function Page() {
                   {estimate !== undefined && (
                     <p>
                       For RM 20 against a RM 100 gap, the estimated match is{" "}
-                      {money(estimate)}. No budget reserved.
+                      {money(estimate.estimate)}. No budget reserved.
+                      <br />
+                      Ten identical synthetic cases would receive the following
+                      matches in MYR.
+                      <br />
+                      Arrival order ·{" "}
+                      {estimate.arrival
+                        .map((v) => (v / 100).toFixed(2))
+                        .join(", ")}
+                      <br />
+                      Max-min preview only ·{" "}
+                      {estimate.balanced
+                        .map((v) => (v / 100).toFixed(2))
+                        .join(", ")}
                     </p>
                   )}
                   <button>Activate simulated fund</button>
@@ -478,6 +497,19 @@ export default function Page() {
               />
               <div className="bar">
                 <h2>Open campaigns</h2>
+                <label>
+                  <input
+                    style={{ width: 22 }}
+                    type="checkbox"
+                    checked={mixed}
+                    onChange={(e) => {
+                      const m = e.target.checked;
+                      setMixed(m);
+                      run(() => load(keys!, "donor", pref, m));
+                    }}
+                  />
+                  Show both species in top five
+                </label>
                 <label>
                   Search
                   <input

@@ -10,7 +10,7 @@ from psycopg.rows import dict_row
 from pydantic import BaseModel, ConfigDict, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .policy import LIMIT, rank
+from .policy import LIMIT, diversify, rank
 
 app = FastAPI(title="PawImpact · synthetic sandbox")
 app.add_middleware(
@@ -153,7 +153,7 @@ def review(cid: UUID, data: Decision, conn: DB, user: Actor):
 
 
 @app.get("/v1/campaigns")
-def discover(conn: DB, user: Actor, preference: str = ""):
+def discover(conn: DB, user: Actor, preference: str = "", mixed: bool = False):
     rows = conn.execute(
         """select id,animal,species,purpose,goal,raised,reviewed,(select updates from timeline where campaign=id) updates,
     extract(day from now()-reviewed)::int age_days from campaigns
@@ -166,7 +166,13 @@ def discover(conn: DB, user: Actor, preference: str = ""):
             + ("Species preference, " if preference == row["species"] else "")
             + "remaining share and review recency"
         )
-    return sorted(rows, key=lambda r: rank(r, preference))[:50]
+    ordered = sorted(rows, key=lambda r: rank(r, preference))
+    if mixed:
+        result = diversify(ordered)
+        if result != ordered:
+            result[4]["why"] = "B2-v1 · Included to show both species"
+        return result[:50]
+    return ordered[:50]
 
 
 @app.post("/v1/demo/reset")

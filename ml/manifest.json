@@ -1,9 +1,14 @@
 {
-  "source_sha256": "b100abcc507bc02df0eabf1e936f2fddff6acb17b8627870e42af6ed90ead420",
-  "policy_sha256": "dc25ecd0cd2c5462ecee16be3da4fe093b17d9c774d6a61da3a0520620aa2cf3",
+  "source_sha256": "04854f921ab47b627dafd483097648e479d85c422da2def059a3115e73858d33",
+  "policy_sha256": "c371b0b1d49559e6ccc8c3baa378aee35a86cccac17ae523b11190f0faf55762",
   "version": "B2-v1",
   "provenance": "synthetic",
   "allocation_seed": 21,
+  "validation_seeds": {
+    "allocation": 212,
+    "bootstrap": 420,
+    "diversity": 71
+  },
   "ranking_seeds": [
     31,
     47

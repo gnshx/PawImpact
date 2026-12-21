@@ -8,7 +8,7 @@ from pydantic import Field
 
 from .funding import Fund
 from .main import DB, Actor, Input, check, require
-from .policy import award
+from .policy import award, waterfill
 
 router = APIRouter(prefix="/v1")
 
@@ -79,7 +79,10 @@ def dashboard(user: Actor, conn: DB):
 def preview(data: Fund, user: Actor):
     require(user, "sponsor")
     check(data.cap <= data.budget, "Cap exceeds budget", 422)
-    return {"estimate": award(2000, 8000, data.budget, data.cap)}
+    single = award(2000, 8000, data.budget, data.cap)
+    ordered = [max(0, min(single, data.budget - i * single)) for i in range(10)]
+    balanced = waterfill([single] * 10, data.budget)
+    return {"estimate": single, "arrival": ordered, "balanced": balanced}
 
 
 @router.post("/review/resume/{cid}")

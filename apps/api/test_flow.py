@@ -350,7 +350,11 @@ def test_moderation():
         "/v1/sponsor/preview",
         headers=users["sponsor"],
         json={"budget": 1000, "cap": 500},
-    ).json() == {"estimate": 500}
+    ).json() == {
+        "estimate": 500,
+        "arrival": [500, 500] + [0] * 8,
+        "balanced": [100] * 10,
+    }
     assert client.get("/v1/sponsor/funds", headers=users["sponsor"]).json() is None
 
 
