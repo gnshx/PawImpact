@@ -97,3 +97,45 @@ def test_offline_bundle():
     runpy.run_path("scripts/tpu_bundle.py")
     bundle = Path("artifacts/tpu/job/train.py")
     assert runpy.run_path(str(bundle))["SEED"] == 20261221
+
+
+def test_artifact_guards(tmp_path):
+    from ml.tpu.runtime import digest, load_weights
+
+    file = tmp_path / "weights.npz"
+    params = {
+        k: np.ones(shape, np.float32)
+        for k, shape in {
+            "w": (12, 128),
+            "center": (12,),
+            "scale": (12,),
+            "b": (128,),
+            "bias": (1,),
+            "out": (128, 1),
+        }.items()
+    }
+    np.savez(file, **params)
+    assert load_weights(file, digest(file), 12, 1)["w"].shape == (12, 128)
+    with pytest.raises(ValueError):
+        load_weights(file, "wrong", 12, 1)
+    with pytest.raises(ValueError):
+        load_weights(file, digest(file), 11, 1)
+    params["scale"][0] = 0
+    np.savez(file, **params)
+    with pytest.raises(ValueError):
+        load_weights(file, digest(file), 12, 1)
+
+
+def test_modalities(tmp_path):
+    from ml.tpu.features import FLAGS
+    from ml.tpu.runtime import SHAPES, features
+
+    image = tmp_path / "mock.png"
+    Image.new("RGB", (32, 32)).save(image)
+    row = {k: 1 for k in [*FLAGS, *FIELDS, *NUMERIC]}
+    row["Description"] = "Synthetic example"
+    for task, (_, variants) in SHAPES.items():
+        for name, width in variants.items():
+            assert features(task, name, row, image).shape == (1, width)
+    with pytest.raises(ValueError):
+        features("attention", "fusion", row, None)
