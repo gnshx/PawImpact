@@ -1,0 +1,15 @@
+services:
+  db:
+    image: postgres:17-alpine
+    environment:
+      POSTGRES_USER: paw
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password}
+    ports: ["127.0.0.1:55439:5432"]
+    healthcheck:
+      test: ["CMD", "pg_isready", "-U", "paw"]
+      interval: 2s
+      retries: 15
+    volumes:
+      - data:/var/lib/postgresql/data
+volumes:
+  data:

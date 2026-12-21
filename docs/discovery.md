@@ -25,3 +25,6 @@ Neither has event timestamps, donor impressions, relevance judgments or contribu
 
 Local only, external spend cap RM0. Candidate single host budget ceiling RM50/month subject to quotes and load tests. For 1,000 MAU × 3 sessions × 2 uncached list calls plan 6,000 ranking calls. Measure CPU separately from hosting, operations and processing.
 Pilot draft, unsent. “Would you try a synthetic rescue case and tell us how long it takes and which evidence you would expect? Participation is voluntary. Please share no personal records.” Seek organizer clarification on allowed uses and shelter consent before recruitment.
+
+## Local analytical checkpoint
+Run bash scripts/check-core.sh after uv sync --locked. Preserve generated notebook parity with uv run python scripts/notebook.py --build. Seed 21, i5-13420H, Python 3.13.15. Seven tests passed. B2 sorting 100 synthetic rows 1,000 times took 0.0915 ms p95 excluding DB and request overhead. For 200 × 50 synthetic requests per policy, no constraints failed. No matching reached zero campaigns. Both active policies allocated all 15,000 sen per trial. A1 averaged 17.82 campaigns vs A2 17.18. Grant-weighted mean post-donor gap was 5,255.68 vs 8,208.58 sen respectively. This high-demand setting masks scarcity of eligible requests. Retain A1 for immediate settlement. No trained model or inference about donor behavior.
