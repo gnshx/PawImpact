@@ -11,6 +11,7 @@ jobs:
       - uses: astral-sh/setup-uv@v6
         with:
           python-version: "3.13"
+          enable-cache: false
       - uses: actions/setup-node@v4
         with:
           node-version: 24
@@ -27,9 +28,12 @@ jobs:
           npx playwright install --with-deps chromium
           npm run build
           cd ../..
-          uv run --env-file .env uvicorn apps.api.server:app --port 8210 &
+          POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env) .venv/bin/uvicorn apps.api.server:app --port 8210 --no-access-log &
+          api=$!
           cd apps/web
-          npx next start -H 127.0.0.1 -p 3210 &
+          node node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3210 &
+          web=$!
+          trap 'kill "$api" "$web" || true' EXIT
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8210/health/ready
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3210/ -o /dev/null
           npm test

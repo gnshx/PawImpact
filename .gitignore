@@ -9,3 +9,4 @@ node_modules/
 test-results/
 *.tsbuildinfo
 next-env.d.ts
+.next-stage/
