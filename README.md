@@ -19,3 +19,17 @@ uv run --env-file .env uvicorn apps.api.server:app --port 8210
 ```
 
 OpenAPI lives at http://127.0.0.1:8210/docs. Only bind to loopback. Each POST /v1/demo creates one synthetic exercise with four independent bearer tokens, valid 24 hours. Access to published content also requires an exercise token. Only the shelter and reviewing actor can see the estimate. Never input personal information. Data persists in the local Docker volume after expiry.
+
+In a second terminal run:
+
+```sh
+cd apps/web
+npm ci
+npm run build
+npx next start -H 127.0.0.1 -p 3210
+```
+
+Open http://127.0.0.1:3210 in one tab. In Shelter, save a fictional RM100 case and submit it. In Review, read the estimate, enter a reason and approve. In Sponsor, activate RM50 with an RM10 cap. In Discover, review and confirm RM20. Replay the confirmation, then compare Sponsor and Shelter. To run browser checks with both servers up, run `npx playwright install chromium && npm test` in apps/web. Set CHROME to an existing Chromium executable to skip installation. Stop services with Ctrl+C and `docker compose stop`.
+
+### Scope
+This is a local walkthrough. The browser holds all four demo capabilities in session storage. No external authentication, file uploads, real transfers or partner connections. Each new independent tab session starts empty. Approval publishes a single snapshot. All amounts refer to simulation. See docs/discovery.md for evidence and limitations.
