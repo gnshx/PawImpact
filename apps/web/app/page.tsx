@@ -219,13 +219,15 @@ export default function Page() {
       setReceipt(result);
     });
   }
-  function simulate() {
+  function simulate(action = "simulate") {
     run(async () => {
       const result = await api(
-        "contributions/" + receipt!.id + "/simulate",
+        "contributions/" + receipt!.id + "/" + action,
         keys!.donor,
         {},
       );
+      if (result.status === "conflict")
+        throw Error("Conflicting event recorded for review.");
       setReceipt(result);
       await load(keys!, "donor");
     });
@@ -575,7 +577,11 @@ export default function Page() {
                           ? "Review simulation"
                           : receipt.status === "review"
                             ? "Manual review required · No funding posted"
-                            : "Confirmed simulation"}
+                            : receipt.status === "failed"
+                              ? "Simulation declined · Nothing posted"
+                              : receipt.status === "refunded"
+                                ? "Simulation refunded · Contribution and match reversed"
+                                : "Confirmed simulation"}
                       </h3>
                       <p>Reference {receipt.id}</p>
                       <p>Contribution {money(receipt.amount)}</p>
@@ -592,8 +598,24 @@ export default function Page() {
                           {money(receipt.amount + receipt.matched)}
                         </p>
                       )}
-                      {receipt.status !== "review" && (
-                        <button onClick={simulate}>
+                      {receipt.status === "confirmed" && (
+                        <button
+                          className="back"
+                          onClick={() => simulate("refund")}
+                        >
+                          Simulate full refund
+                        </button>
+                      )}
+                      {receipt.status === "pending" && (
+                        <button
+                          className="back"
+                          onClick={() => simulate("decline")}
+                        >
+                          Simulate decline
+                        </button>
+                      )}
+                      {["confirmed", "pending"].includes(receipt.status) && (
+                        <button onClick={() => simulate()}>
                           {receipt.status === "pending"
                             ? "Confirm simulation"
                             : "Replay confirmation"}

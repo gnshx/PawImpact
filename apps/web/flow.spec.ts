@@ -34,6 +34,11 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByText("RM 40.00 available")).toBeVisible();
     await click("Shelter");
     await expect(page.getByText(/RM 30.00 confirmed/)).toBeVisible();
+    await page.reload();
+    await click("Simulate full refund");
+    await expect(page.getByText(/Simulation refunded/)).toBeVisible();
+    await click("Sponsor");
+    await expect(page.getByText("RM 50.00 available")).toBeVisible();
   });
 }
 test("Evidence and draft revisions", async ({ page }) => {
@@ -43,13 +48,11 @@ test("Evidence and draft revisions", async ({ page }) => {
   await click("Shelter");
   await page.getByLabel("Animal name").fill("Nori");
   await page.getByLabel("Care plan").fill("Care supplies");
-  await page
-    .locator("input[type=file]")
-    .setInputFiles({
-      name: "estimate.txt",
-      mimeType: "text/plain",
-      buffer: Buffer.from("Private synthetic quote"),
-    });
+  await page.locator("input[type=file]").setInputFiles({
+    name: "estimate.txt",
+    mimeType: "text/plain",
+    buffer: Buffer.from("Private synthetic quote"),
+  });
   await click("Save draft");
   await click("Edit draft");
   await page.getByLabel("Animal name").fill("Nori Two");

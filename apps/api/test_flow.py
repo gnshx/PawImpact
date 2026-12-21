@@ -249,3 +249,59 @@ def test_draft_version():
         "evidence"
         not in client.get(f"/v1/campaigns/{cid}", headers=users["donor"]).json()
     )
+
+
+def test_reversal():
+    users = room()
+    cid = publish(users, 3000)
+    sponsor(users, 5000)
+    iid = start(users, cid, 2000).json()["id"]
+    url = f"/v1/contributions/{iid}/refund"
+
+    def reverse(_):
+        return client.post(url, headers=users["donor"]).json()["status"]
+
+    assert client.post(url, headers=users["donor"]).status_code == 409
+    assert confirm(users, iid)["matched"] == 1000
+    assert client.post(url, headers=room()["donor"]).status_code == 404
+    with ThreadPoolExecutor(3) as pool:
+        assert list(pool.map(reverse, range(3))) == ["refunded"] * 3
+    assert confirm(users, iid)["status"] == "refunded"
+    assert (
+        client.get("/v1/sponsor/funds", headers=users["sponsor"]).json()["available"]
+        == 5000
+    )
+    assert client.get("/v1/campaigns", headers=users["donor"]).json()[0]["raised"] == 0
+    with connect() as conn:
+        assert conn.execute(
+            "select count(*) n,sum(abs(sen)) gross,sum(sen) net from journal where intent=%s",
+            (iid,),
+        ).fetchone() == {"n": 6, "gross": 12000, "net": 0}
+        assert conn.execute(
+            "select direct,matched from postings where intent=%s", (iid,)
+        ).fetchone() == {"direct": 2000, "matched": 1000}
+        with conn.transaction(force_rollback=True):
+            conn.execute("update campaigns set raised=1 where id=%s", (cid,))
+            assert (
+                conn.execute(
+                    "select issue from discrepancies where id=%s", (cid,)
+                ).fetchone()["issue"]
+                == "campaign"
+            )
+    assert (
+        client.post("/v1/review/reconciliation/run", headers=users["reviewer"]).json()
+        == []
+    )
+
+
+def test_decline_and_late_confirm():
+    users = room()
+    iid = start(users, publish(users), 2000).json()["id"]
+    url = f"/v1/contributions/{iid}/decline"
+    for _ in range(2):
+        assert client.post(url, headers=users["donor"]).json()["status"] == "failed"
+    assert confirm(users, iid)["status"] == "conflict"
+    assert client.get("/v1/work", headers=users["shelter"]).json()[0]["raised"] == 0
+    assert client.post(
+        "/v1/review/reconciliation/run", headers=users["reviewer"]
+    ).json() == [{"issue": "payload conflict", "id": iid}]

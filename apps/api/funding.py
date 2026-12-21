@@ -175,3 +175,59 @@ def simulate(iid: UUID, conn: DB, user: Actor):
     room = user["room"]
     amount = receipt(conn, room, iid)["amount"]
     return settle(conn, room, iid, amount, sign(f"{iid}:MYR:{amount}"))
+
+
+@router.post("/contributions/{iid}/refund")
+def refund(iid: UUID, conn: DB, user: Actor):
+    require(user, "donor")
+    room = user["room"]
+    item = conn.execute(
+        """select campaign,status,direct,matched from intents left join postings on intent=id
+       where room=%s and id=%s for update of intents""",
+        (room, iid),
+    ).fetchone()
+    check(item, "Receipt unavailable", 404)
+    if item["status"] == "refunded":
+        return receipt(conn, room, iid)
+    check(item["status"] == "confirmed", "Only confirmed contributions can be reversed")
+    campaign(conn, room, item["campaign"])
+    if item["matched"]:
+        conn.execute(
+            "update funds set available=available+%s where room=%s",
+            (item["matched"], room),
+        )
+    conn.execute("insert into refunds(intent) values(%s)", (iid,))
+    conn.execute(
+        "update campaigns set raised=raised-%s where id=%s",
+        (item["direct"] + item["matched"], item["campaign"]),
+    )
+    conn.execute("update intents set status='refunded' where id=%s", (iid,))
+    return receipt(conn, room, iid)
+
+
+@router.post("/contributions/{iid}/decline")
+def decline(iid: UUID, conn: DB, user: Actor):
+    require(user, "donor")
+    room = user["room"]
+    item = conn.execute(
+        "select status from intents where room=%s and id=%s for update", (room, iid)
+    ).fetchone()
+    check(item, "Receipt unavailable", 404)
+    check(item["status"] in ("pending", "failed"))
+    if item["status"] == "pending":
+        conn.execute(
+            "insert into events(intent,payload_hash) values(%s,%s)",
+            (iid, digest(f"{iid}:decline")),
+        )
+        conn.execute("update intents set status='failed' where id=%s", (iid,))
+        conn.execute("insert into outbox(intent,outcome) values(%s,'failed')", (iid,))
+    return receipt(conn, room, iid)
+
+
+@router.post("/review/reconciliation/run")
+def reconcile(conn: DB, user: Actor):
+    require(user, "reviewer")
+    return conn.execute(
+        "select issue,id from discrepancies where room=%s order by issue,id",
+        (user["room"],),
+    ).fetchall()
