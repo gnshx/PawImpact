@@ -305,3 +305,61 @@ def test_decline_and_late_confirm():
     assert client.post(
         "/v1/review/reconciliation/run", headers=users["reviewer"]
     ).json() == [{"issue": "payload conflict", "id": iid}]
+
+
+def test_moderation():
+    users = room()
+    cid = publish(users)
+    url = f"/v1/campaigns/{cid}/messages"
+
+    def message(role, kind):
+        return client.post(
+            url, headers=users[role], json={"kind": kind, "body": "Example message"}
+        )
+
+    def decide(mid, decision, reviewer=users["reviewer"]):
+        return client.post(
+            f"/v1/review/messages/{mid}",
+            headers=reviewer,
+            json={"decision": decision, "reason": "Examples reviewed"},
+        )
+
+    def browse():
+        return client.get("/v1/campaigns", headers=users["donor"]).json()
+
+    assert message("donor", "update").status_code == 403
+    mid = message("shelter", "update").json()["id"]
+    assert not browse()[0]["updates"]
+    assert decide(mid, "publish", room()["reviewer"]).status_code == 404
+    assert decide(mid, "publish").is_success
+    assert decide(mid, "dismiss").status_code == 409
+    assert browse()[0]["updates"][0]["text"] == "Example message"
+    iid = start(users, cid, 100).json()["id"]
+    report = message("donor", "report").json()["id"]
+    assert decide(report, "publish").status_code == 422
+    assert decide(report, "pause").is_success
+    assert not browse()
+    assert confirm(users, iid)["status"] == "review"
+    assert start(users, cid, 100).status_code == 409
+    assert decide(message("donor", "report").json()["id"], "resume").is_success
+    assert browse()
+    for role in users:
+        assert client.get("/v1/dashboard", headers=users[role]).is_success
+    assert client.get("/v1/dashboard", headers=room()["donor"]).json() == []
+    assert client.post(
+        "/v1/sponsor/preview",
+        headers=users["sponsor"],
+        json={"budget": 1000, "cap": 500},
+    ).json() == {"estimate": 500}
+    assert client.get("/v1/sponsor/funds", headers=users["sponsor"]).json() is None
+
+
+def test_quota():
+    from apps.api.limits import Quota
+
+    t = [0]
+    limited = TestClient(Quota(app, limit=1, clock=lambda: t[0]))
+    assert limited.post("/v1/demo").is_success
+    assert limited.post("/v1/demo").status_code == 429
+    t[0] = 60
+    assert limited.post("/v1/demo", content="a" * 17000).status_code == 413

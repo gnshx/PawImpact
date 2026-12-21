@@ -8,6 +8,7 @@ import {
   Compass,
   ArrowRight,
 } from "lucide-react";
+import { Activity, Message } from "./Activity";
 import Companions from "./Companions";
 
 const roles = {
@@ -19,6 +20,8 @@ const roles = {
 type Role = keyof typeof roles;
 type Keys = Record<Role, string>;
 type Case = {
+  paused?: boolean;
+  updates?: { text: string; date: string }[];
   version: number;
   id: string;
   animal: string;
@@ -102,6 +105,9 @@ export default function Page() {
     [editing, setEditing] = useState<Case>(),
     [generation, bump] = useState(0),
     [search, setSearch] = useState(""),
+    [items, setItems] = useState([]),
+    [issues, setIssues] = useState([]),
+    [estimate, setEstimate] = useState<number>(),
     [rows, setRows] = useState<Case[]>([]),
     [fund, setFund] = useState<Fund>(),
     [selected, select] = useState<Case>(),
@@ -123,6 +129,9 @@ export default function Page() {
     }
   }
   async function load(k: Keys, r: Role, p = pref) {
+    setItems(await api("dashboard", k[r]));
+    if (r === "reviewer")
+      setIssues(await api("review/reconciliation/run", k[r], {}));
     if (r === "sponsor") setFund(await api("sponsor/funds", k[r]));
     else
       setRows(
@@ -151,6 +160,9 @@ export default function Page() {
     if (!keys) return;
     setEditing(undefined);
     setSearch("");
+    setItems([]);
+    setIssues([]);
+    setEstimate(undefined);
     setRole(r);
     setRows([]);
     select(undefined);
@@ -302,6 +314,7 @@ export default function Page() {
         )}
         <div role="status">{busy ? "Loading…" : notice}</div>
         <fieldset disabled={busy || !keys}>
+          {selected && <h1>Care plan</h1>}
           {role === "shelter" && (
             <>
               <h1>Plan a rescue</h1>
@@ -364,12 +377,34 @@ export default function Page() {
                 )}
               </form>
               <h2>Your campaigns</h2>
+              <Activity
+                role={role}
+                items={items}
+                issues={issues}
+                write={write}
+              />
             </>
           )}
-          {role === "reviewer" && <h1>Review queue</h1>}
+          {role === "reviewer" && (
+            <>
+              <h1>Review queue</h1>
+              <Activity
+                role={role}
+                items={items}
+                issues={issues}
+                write={write}
+              />
+            </>
+          )}
           {role === "sponsor" && (
             <>
               <h1>Matching fund</h1>
+              <Activity
+                role={role}
+                items={items}
+                issues={issues}
+                write={write}
+              />
               {fund ? (
                 <article>
                   <h2>{money(fund.available)} available</h2>
@@ -384,6 +419,7 @@ export default function Page() {
                 </article>
               ) : (
                 <form
+                  onChange={() => setEstimate(undefined)}
                   onSubmit={(e) => {
                     e.preventDefault();
                     const f = new FormData(e.currentTarget);
@@ -400,38 +436,73 @@ export default function Page() {
                   </p>
                   <Amount name="budget" label="Budget" value="50" />
                   <Amount name="cap" label="Cap per contribution" value="10" />
+                  <button
+                    type="button"
+                    className="back"
+                    onClick={(e) => {
+                      const form = e.currentTarget.form!;
+                      if (!form.reportValidity()) return;
+                      const f = new FormData(form);
+                      run(async () =>
+                        setEstimate(
+                          (
+                            await api("sponsor/preview", keys!.sponsor, {
+                              budget: sen(f.get("budget")),
+                              cap: sen(f.get("cap")),
+                            })
+                          ).estimate,
+                        ),
+                      );
+                    }}
+                  >
+                    Preview match
+                  </button>
+                  {estimate !== undefined && (
+                    <p>
+                      For RM 20 against a RM 100 gap, the estimated match is{" "}
+                      {money(estimate)}. No budget reserved.
+                    </p>
+                  )}
                   <button>Activate simulated fund</button>
                 </form>
               )}
             </>
           )}
           {role === "donor" && !selected && (
-            <div className="bar">
-              <h2>Open campaigns</h2>
-              <label>
-                Search
-                <input
-                  type="search"
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                />
-              </label>
-              <label>
-                Prefer
-                <select
-                  value={pref}
-                  onChange={(e) => {
-                    const p = e.target.value;
-                    setPref(p);
-                    run(() => load(keys!, "donor", p));
-                  }}
-                >
-                  <option value="">All animals</option>
-                  <option>Dog</option>
-                  <option>Cat</option>
-                </select>
-              </label>
-            </div>
+            <>
+              <Activity
+                role={role}
+                items={items}
+                issues={issues}
+                write={write}
+              />
+              <div className="bar">
+                <h2>Open campaigns</h2>
+                <label>
+                  Search
+                  <input
+                    type="search"
+                    value={search}
+                    onChange={(e) => setSearch(e.target.value)}
+                  />
+                </label>
+                <label>
+                  Prefer
+                  <select
+                    value={pref}
+                    onChange={(e) => {
+                      const p = e.target.value;
+                      setPref(p);
+                      run(() => load(keys!, "donor", p));
+                    }}
+                  >
+                    <option value="">All animals</option>
+                    <option>Dog</option>
+                    <option>Cat</option>
+                  </select>
+                </label>
+              </div>
+            </>
           )}
           {role !== "sponsor" &&
             !selected &&
@@ -457,6 +528,21 @@ export default function Page() {
                   </small>
                   <h2>{c.animal}</h2>
                   <p>{c.purpose}</p>
+                  {c.paused && <p>Paused for review</p>}
+                  {c.updates?.map((update, i) => (
+                    <p key={i}>
+                      Update · {new Date(update.date).toLocaleDateString()} ·{" "}
+                      {update.text}
+                    </p>
+                  ))}
+                  {((role === "shelter" && c.status === "published") ||
+                    (role === "donor" && !selected)) && (
+                    <Message
+                      id={c.id}
+                      shelter={role === "shelter"}
+                      write={write}
+                    />
+                  )}
                   {c.reviewed && (
                     <p>
                       Evidence reviewed on{" "}

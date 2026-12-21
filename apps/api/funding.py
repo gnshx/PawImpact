@@ -46,10 +46,17 @@ class Gift(Input):
 
 
 def campaign(conn, room, cid):
-    return conn.execute(
+    row = conn.execute(
         "select goal-raised gap,status from campaigns where room=%s and id=%s for update",
         (room, cid),
     ).fetchone()
+
+    if (
+        row
+        and conn.execute("select 1 from paused where campaign=%s", (cid,)).fetchone()
+    ):
+        row["status"] = "paused"
+    return row
 
 
 def match(conn, room, amount, gap):

@@ -36,3 +36,8 @@ This is a local walkthrough. The browser holds all four demo capabilities in ses
 
 ### Isolated foundation checks
 Run `bash scripts/fresh.sh` from the repo root after staging changes to exercise the Git index with disposable PostgreSQL on 55448, a new Python environment and a clean npm build. Requires Docker and unused port 55448. With the API running, `uv run python scripts/seed.py` creates a fresh synthetic draft and saves its four short-lived capabilities in a private ignored file. Never share those files. POST /v1/demo/reset with shelter authorization expires all four keys and starts a separate empty workspace. It preserves history. Plain text uploads are for synthetic estimates only, restricted to the shelter until submitted, with 15-minute staging access.
+
+### Additional journeys
+Edit or discard a saved draft before submitting. Approve a shelter update in Review. Report a published case from Discover, then pause and resume it with reasons in Review. Preview a sponsor match, inspect aggregate net allocations, simulate a decline or refund, and inspect Contribution history. Review shows reconciliation issues. Use journal for net ledger entries including reversals.
+
+[Phase verification record](docs/phases.md)

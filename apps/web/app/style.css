@@ -229,3 +229,23 @@ progress {
     margin: 8px 0;
   }
 }
+details {
+  margin: 12px 0;
+  overflow-wrap: anywhere;
+  background: white;
+  border-radius: 12px;
+  padding: 0 16px;
+}
+summary {
+  cursor: pointer;
+  color: #246348;
+  min-height: 46px;
+  padding: 12px 0;
+  font-weight: 600;
+}
+article details {
+  padding: 0;
+}
+details p {
+  padding-bottom: 12px;
+}

@@ -116,7 +116,7 @@ def create(data: Draft, conn: DB, user: Actor):
 def work(conn: DB, user: Actor):
     check(user["role"] in ["shelter", "reviewer"], "Private", 403)
     return conn.execute(
-        "select * from campaigns where room=%s and (%s='shelter' or status='submitted') order by id",
+        "select *,exists(select from paused where campaign=id) paused from campaigns where room=%s and (%s='shelter' or status='submitted') order by id",
         (user["room"], user["role"]),
     ).fetchall()
 
@@ -155,9 +155,9 @@ def review(cid: UUID, data: Decision, conn: DB, user: Actor):
 @app.get("/v1/campaigns")
 def discover(conn: DB, user: Actor, preference: str = ""):
     rows = conn.execute(
-        """select id,animal,species,purpose,goal,raised,reviewed,
+        """select id,animal,species,purpose,goal,raised,reviewed,(select updates from timeline where campaign=id) updates,
     extract(day from now()-reviewed)::int age_days from campaigns
-    where room=%s and status='published' and raised<goal""",
+    where room=%s and status='published' and raised<goal and not exists(select from paused where campaign=id)""",
         (user["room"],),
     ).fetchall()
     for row in rows:
@@ -215,7 +215,7 @@ def discard(cid: UUID, version: int, conn: DB, user: Actor):
 @app.get("/v1/campaigns/{cid}")
 def detail(cid: UUID, conn: DB, user: Actor):
     row = conn.execute(
-        "select id,animal,species,purpose,goal,raised,reviewed,status from campaigns where id=%s and room=%s and status='published'",
+        "select id,animal,species,purpose,goal,raised,reviewed,(select updates from timeline where campaign=id) updates,status from campaigns where id=%s and room=%s and status='published'",
         (cid, user["room"]),
     ).fetchone()
     check(row, "Unavailable", 404)
