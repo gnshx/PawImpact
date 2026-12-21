@@ -1,0 +1,35 @@
+name: Sandbox
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          python-version: "3.13"
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: |
+          echo POSTGRES_PASSWORD=$(openssl rand -hex 24) > .env
+          docker compose up -d --wait
+          bash scripts/migrate.sh
+          uv sync --locked
+          bash scripts/check-core.sh
+          bash scripts/test.sh
+      - run: |
+          cd apps/web
+          npm ci
+          npx playwright install --with-deps chromium
+          npm run build
+          cd ../..
+          uv run --env-file .env uvicorn apps.api.server:app --port 8210 &
+          cd apps/web
+          npx next start -H 127.0.0.1 -p 3210 &
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8210/health/ready
+          curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3210/ -o /dev/null
+          npm test

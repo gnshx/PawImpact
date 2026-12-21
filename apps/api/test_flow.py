@@ -3,6 +3,7 @@ from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 from uuid import uuid4
 
+import psycopg
 import pytest
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
@@ -148,3 +149,38 @@ def test_capacity():
     assert confirm(users, b)["status"] == "review"
     assert not client.get("/v1/campaigns", headers=users["donor"]).json()
     assert start(users, cid, 1).status_code == 409
+
+
+def test_immutable_snapshot():
+    users = room()
+    cid = publish(users)
+    with (
+        pytest.raises(psycopg.errors.RaiseException, match="immutable snapshot"),
+        connect() as conn,
+    ):
+        conn.execute("update campaigns set purpose='Changed' where id=%s", (cid,))
+
+
+def test_expiry():
+    users = room()
+    sponsor(users, 5000)
+    cid = publish(users)
+    a, b = [start(users, cid, 2000).json()["id"] for _ in range(2)]
+    with connect() as conn:
+        conn.execute("update intents set expires=now() where id=%s", (a,))
+        conn.execute(
+            "update funds set expires=now() where room=(select room from campaigns where id=%s)",
+            (cid,),
+        )
+    assert confirm(users, a)["status"] == "review"
+    assert confirm(users, b)["matched"] == 0
+    assert client.get("/v1/work", headers=users["shelter"]).json()[0]["raised"] == 2000
+
+
+def test_no_sponsor():
+    users = room()
+    cid = publish(users)
+    iid = start(users, cid, 10000).json()["id"]
+    result = confirm(users, iid)
+    assert result["status"] == "confirmed" and result["matched"] == 0
+    assert client.get("/v1/campaigns", headers=users["donor"]).json() == []

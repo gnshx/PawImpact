@@ -35,3 +35,8 @@ Each isolated room has one shelter, one donor and one optional 24h fund. One pos
 
 ## Browser checkpoint
 Local Node 26, Next production build, TypeScript strict check and Playwright using installed Chromium build 1248. Three of three journeys passed at 360, 768 and 1440 px wide with horizontal overflow checks before actions. Each created a fresh case, approved, funded and replayed it, checked the receipt, fund and shelter. This does not establish keyboard accessibility or real usability. CI configured separately.
+
+## Final local slice verification
+After migration 003 the complete API suite passed 16/16 including snapshot mutation denial, expired checkout review, expired fund exclusion and a direct gift with no sponsor. All three Chromium journeys passed again. Internal reconciliation across the accumulated test database surfaced three intentionally late/expired events and two conflicting payloads from negative tests, zero balance, confirmation or ledger mismatches. No external reconciliation performed. Starlette warns that the httpx TestClient adapter is deprecated. The local notebook kernel reported unencrypted TCP transport. Use only synthetic inputs in this environment.
+
+Open gates include the broader rights inventory, independent opt-in relevance labels, editable draft versions, storage and upload controls, access quotas, reversal and reconciliation workflows, visibility constraints, accessibility review and hosted CI validation. The local slice does not certify completion of all roadmap phases.
