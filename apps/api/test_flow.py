@@ -221,3 +221,31 @@ def test_reset():
         ).json()
         == []
     )
+
+
+def test_draft_version():
+    users = room()
+    cid = client.post(
+        "/v1/shelter/campaigns", headers=users["shelter"], json=draft
+    ).json()["id"]
+    url = f"/v1/shelter/campaigns/{cid}/draft"
+    body = {**draft, "version": 1, "animal": "Pip"}
+    assert client.get(f"/v1/campaigns/{cid}", headers=users["donor"]).status_code == 404
+    assert client.patch(url, headers=room()["shelter"], json=body).status_code == 409
+    assert client.patch(url, headers=users["shelter"], json=body).json()["version"] == 2
+    assert client.patch(url, headers=users["shelter"], json=body).status_code == 409
+    assert (
+        client.delete(url + "?version=1", headers=users["shelter"]).status_code == 409
+    )
+    assert client.delete(url + "?version=2", headers=users["shelter"]).is_success
+    cid = publish(users)
+    assert (
+        client.patch(
+            f"/v1/shelter/campaigns/{cid}/draft", headers=users["shelter"], json=body
+        ).status_code
+        == 409
+    )
+    assert (
+        "evidence"
+        not in client.get(f"/v1/campaigns/{cid}", headers=users["donor"]).json()
+    )

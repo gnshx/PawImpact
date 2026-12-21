@@ -36,3 +36,33 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByText(/RM 30.00 confirmed/)).toBeVisible();
   });
 }
+test("Evidence and draft revisions", async ({ page }) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Shelter");
+  await page.getByLabel("Animal name").fill("Nori");
+  await page.getByLabel("Care plan").fill("Care supplies");
+  await page
+    .locator("input[type=file]")
+    .setInputFiles({
+      name: "estimate.txt",
+      mimeType: "text/plain",
+      buffer: Buffer.from("Private synthetic quote"),
+    });
+  await click("Save draft");
+  await click("Edit draft");
+  await page.getByLabel("Animal name").fill("Nori Two");
+  await click("Save changes");
+  await expect(page.getByText("Nori Two")).toBeVisible();
+  await click("Submit for review");
+  await click("Review");
+  await expect(page.getByText(/Private synthetic quote/)).toBeVisible();
+  await page.getByLabel("Reason").fill("Checked quote");
+  await click("Record decision");
+  await click("Discover");
+  await expect(page.getByText("Nori Two")).toBeVisible();
+  await expect(page.getByText(/Private synthetic quote/)).toHaveCount(0);
+  await page.getByLabel("Search").fill("unmatched");
+  await expect(page.getByText(/No matching cases/)).toBeVisible();
+});

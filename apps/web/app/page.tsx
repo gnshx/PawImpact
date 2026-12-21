@@ -19,6 +19,7 @@ const roles = {
 type Role = keyof typeof roles;
 type Keys = Record<Role, string>;
 type Case = {
+  version: number;
   id: string;
   animal: string;
   species: string;
@@ -45,9 +46,15 @@ function sen(value: FormDataEntryValue | null) {
   const [whole, fraction = ""] = String(value).split(".");
   return Number(whole + fraction.padEnd(2, "0"));
 }
-async function api(path: string, token?: string, data?: unknown, key?: string) {
+async function api(
+  path: string,
+  token?: string,
+  data?: unknown,
+  key?: string,
+  method?: string,
+) {
   const response = await fetch("/v1/" + path, {
-    method: data ? "POST" : "GET",
+    method: method ?? (data ? "POST" : "GET"),
     cache: "no-store",
     headers: {
       "Content-Type": "application/json",
@@ -92,6 +99,9 @@ let creating: Promise<Keys> | undefined;
 export default function Page() {
   const [keys, setKeys] = useState<Keys>(),
     [role, setRole] = useState<Role>("donor"),
+    [editing, setEditing] = useState<Case>(),
+    [generation, bump] = useState(0),
+    [search, setSearch] = useState(""),
     [rows, setRows] = useState<Case[]>([]),
     [fund, setFund] = useState<Fund>(),
     [selected, select] = useState<Case>(),
@@ -139,6 +149,8 @@ export default function Page() {
   }, []);
   function go(r: Role) {
     if (!keys) return;
+    setEditing(undefined);
+    setSearch("");
     setRole(r);
     setRows([]);
     select(undefined);
@@ -155,11 +167,40 @@ export default function Page() {
   function draft(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     const fields = new FormData(e.currentTarget);
-    write(
-      "shelter/campaigns",
-      { ...Object.fromEntries(fields), goal: sen(fields.get("goal")) },
-      "Draft saved. Check the estimate and submit below.",
-    );
+    run(async () => {
+      const body = Object.fromEntries(fields);
+      delete body.file;
+      const file = fields.get("file");
+      if (file instanceof File && file.name) {
+        if (file.size > 2000 || !file.name.toLowerCase().endsWith(".txt"))
+          throw Error("Use a .txt estimate under 2,001 bytes.");
+        const headers = { Authorization: "Bearer " + keys!.shelter };
+        const response = await fetch("/v1/assets/uploads", {
+          method: "POST",
+          headers: { ...headers, "Content-Type": "text/plain" },
+          body: file,
+        });
+        if (!response.ok)
+          throw Error("Estimate rejected. Use 5–500 plain text characters.");
+        const stored = await fetch("/v1/assets/" + (await response.json()).id, {
+          headers,
+          cache: "no-store",
+        });
+        if (!stored.ok) throw Error("Estimate expired.");
+        body.evidence = await stored.text();
+      }
+      await api(
+        "shelter/campaigns" + (editing ? "/" + editing.id + "/draft" : ""),
+        keys!.shelter,
+        { ...body, goal: sen(fields.get("goal")), version: editing?.version },
+        undefined,
+        editing ? "PATCH" : "POST",
+      );
+      setEditing(undefined);
+      bump((n) => n + 1);
+      await load(keys!, "shelter");
+      setNotice("Draft saved. Check the estimate and submit below.");
+    });
   }
   function checkout(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
@@ -193,6 +234,11 @@ export default function Page() {
     sessionStorage.removeItem("checkout");
     go("donor");
   }
+  const visible = rows.filter((c) =>
+    (c.animal + " " + c.purpose)
+      .toLowerCase()
+      .includes(search.trim().toLowerCase()),
+  );
   return (
     <>
       <header>
@@ -257,15 +303,20 @@ export default function Page() {
           {role === "shelter" && (
             <>
               <h1>Plan a rescue</h1>
-              <form onSubmit={draft}>
-                <h2>Demo shelter · New case</h2>
+              <form key={editing?.id ?? generation} onSubmit={draft}>
+                <h2>Demo shelter · {editing ? "Edit draft" : "New case"}</h2>
                 <label>
                   Animal name
-                  <input required maxLength={60} name="animal" />
+                  <input
+                    required
+                    maxLength={60}
+                    name="animal"
+                    defaultValue={editing?.animal}
+                  />
                 </label>
                 <label>
                   Species
-                  <select name="species">
+                  <select name="species" defaultValue={editing?.species}>
                     <option>Cat</option>
                     <option>Dog</option>
                   </select>
@@ -274,22 +325,41 @@ export default function Page() {
                   Care plan and single budget item
                   <textarea
                     name="purpose"
+                    defaultValue={editing?.purpose}
                     required
                     minLength={3}
                     maxLength={400}
                   />
                 </label>
-                <Amount name="goal" label="Funding goal" value="100" />
+                <Amount
+                  name="goal"
+                  label="Funding goal"
+                  value={editing ? (editing.goal / 100).toFixed(2) : "100"}
+                />
                 <label>
                   Private estimate · fictional text only
                   <textarea
                     name="evidence"
-                    required
+                    defaultValue={editing?.evidence}
                     minLength={5}
                     maxLength={500}
                   />
                 </label>
-                <button>Save draft</button>
+                <label>
+                  Or replace the estimate with a fictional .txt file (5–500
+                  characters)
+                  <input type="file" name="file" accept=".txt" />
+                </label>
+                <button>{editing ? "Save changes" : "Save draft"}</button>
+                {editing && (
+                  <button
+                    type="button"
+                    className="back"
+                    onClick={() => setEditing(undefined)}
+                  >
+                    Cancel editing
+                  </button>
+                )}
               </form>
               <h2>Your campaigns</h2>
             </>
@@ -337,6 +407,14 @@ export default function Page() {
             <div className="bar">
               <h2>Open campaigns</h2>
               <label>
+                Search
+                <input
+                  type="search"
+                  value={search}
+                  onChange={(e) => setSearch(e.target.value)}
+                />
+              </label>
+              <label>
                 Prefer
                 <select
                   value={pref}
@@ -356,18 +434,20 @@ export default function Page() {
           {role !== "sponsor" &&
             !selected &&
             !busy &&
-            !rows.length &&
+            !visible.length &&
             !error && (
               <article>
                 {role === "donor"
-                  ? "No open campaigns yet. Save a case in Shelter, submit it, then approve it in Review."
+                  ? search
+                    ? "No matching cases. Clear your search to see all campaigns."
+                    : "No open campaigns yet. Save a case in Shelter, submit it, then approve it in Review."
                   : role === "reviewer"
                     ? "No estimates waiting for review."
                     : "No drafts yet."}
               </article>
             )}
           <div className="grid">
-            {(role === "sponsor" ? [] : selected ? [selected] : rows).map(
+            {(role === "sponsor" ? [] : selected ? [selected] : visible).map(
               (c) => (
                 <article key={c.id}>
                   <small>
@@ -396,18 +476,50 @@ export default function Page() {
                   )}
                   {c.evidence && <p>Private estimate · {c.evidence}</p>}
                   {c.reason && <p>Review · {c.reason}</p>}
-                  {role === "shelter" && c.status === "draft" && (
-                    <button
-                      onClick={() =>
-                        write(
-                          "shelter/campaigns/" + c.id + "/submit",
-                          {},
-                          "Submitted. Switch to Review.",
-                        )
-                      }
-                    >
-                      Submit for review
-                    </button>
+                  {role === "shelter" && c.status === "draft" && !editing && (
+                    <>
+                      <button
+                        className="back"
+                        onClick={() => {
+                          setEditing(c);
+                          window.scrollTo(0, 0);
+                        }}
+                      >
+                        Edit draft
+                      </button>
+                      <button
+                        className="back"
+                        onClick={() => {
+                          if (confirm("Discard this draft?"))
+                            run(async () => {
+                              await api(
+                                "shelter/campaigns/" +
+                                  c.id +
+                                  "/draft?version=" +
+                                  c.version,
+                                keys!.shelter,
+                                undefined,
+                                undefined,
+                                "DELETE",
+                              );
+                              await load(keys!, role);
+                            });
+                        }}
+                      >
+                        Discard draft
+                      </button>
+                      <button
+                        onClick={() =>
+                          write(
+                            "shelter/campaigns/" + c.id + "/submit",
+                            {},
+                            "Submitted. Switch to Review.",
+                          )
+                        }
+                      >
+                        Submit for review
+                      </button>
+                    </>
                   )}
                   {role === "reviewer" && (
                     <form

@@ -174,3 +174,49 @@ def reset(conn: DB, user: Actor):
     require(user, "shelter")
     conn.execute("update actors set expires=now() where room=%s", (user["room"],))
     return demo(conn)
+
+
+class Edit(Draft):
+    version: Sen
+
+
+@app.patch("/v1/shelter/campaigns/{cid}/draft")
+def edit(cid: UUID, data: Edit, conn: DB, user: Actor):
+    require(user, "shelter")
+    row = conn.execute(
+        """update campaigns set animal=%s,species=%s,purpose=%s,goal=%s,evidence=%s,version=version+1
+    where id=%s and room=%s and status='draft' and version=%s returning id,version""",
+        (
+            data.animal,
+            data.species,
+            data.purpose,
+            data.goal,
+            data.evidence,
+            cid,
+            user["room"],
+            data.version,
+        ),
+    ).fetchone()
+    check(row, "Draft unavailable or stale. Reload before editing.")
+    return row
+
+
+@app.delete("/v1/shelter/campaigns/{cid}/draft")
+def discard(cid: UUID, version: int, conn: DB, user: Actor):
+    require(user, "shelter")
+    row = conn.execute(
+        "delete from campaigns where room=%s and id=%s and version=%s and status='draft' returning id",
+        (user["room"], cid, version),
+    ).fetchone()
+    check(row, "Draft unavailable or stale")
+    return row
+
+
+@app.get("/v1/campaigns/{cid}")
+def detail(cid: UUID, conn: DB, user: Actor):
+    row = conn.execute(
+        "select id,animal,species,purpose,goal,raised,reviewed,status from campaigns where id=%s and room=%s and status='published'",
+        (cid, user["room"]),
+    ).fetchone()
+    check(row, "Unavailable", 404)
+    return row
