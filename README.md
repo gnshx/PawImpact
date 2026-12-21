@@ -15,7 +15,7 @@ bash scripts/migrate.sh
 uv sync --locked
 bash scripts/check-core.sh
 bash scripts/test.sh
-uv run --env-file .env uvicorn apps.api.main:app --port 8210
+uv run --env-file .env uvicorn apps.api.server:app --port 8210
 ```
 
 OpenAPI lives at http://127.0.0.1:8210/docs. Only bind to loopback. Each POST /v1/demo creates one synthetic exercise with four independent bearer tokens, valid 24 hours. Access to published content also requires an exercise token. Only the shelter and reviewing actor can see the estimate. Never input personal information. Data persists in the local Docker volume after expiry.

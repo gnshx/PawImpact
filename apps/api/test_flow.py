@@ -1,9 +1,15 @@
 import json
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
+from uuid import uuid4
 
+import pytest
+from fastapi import HTTPException
 from fastapi.testclient import TestClient
 
-from apps.api.main import app
+from apps.api.funding import settle, sign
+from apps.api.main import connect
+from apps.api.server import app
 
 client = TestClient(app)
 case = json.loads(Path("fixtures/synthetic/case.json").read_text())
@@ -53,3 +59,92 @@ def test_scope():
     publish(users)
     assert client.get("/v1/work", headers=users["donor"]).status_code == 403
     assert client.get("/v1/work", headers=room()["shelter"]).json() == []
+
+
+def start(users, cid, amount, key=None):
+    return client.post(
+        "/v1/contributions/intents",
+        headers={**users["donor"], "Idempotency-Key": key or str(uuid4())},
+        json={"campaign": cid, "amount": amount},
+    )
+
+
+def confirm(users, iid):
+    return client.post(
+        f"/v1/contributions/{iid}/simulate", headers=users["donor"]
+    ).json()
+
+
+def sponsor(users, budget):
+    assert client.post(
+        "/v1/sponsor/funds",
+        headers=users["sponsor"],
+        json={"budget": budget, "cap": 1000},
+    ).is_success
+
+
+def test_replay():
+    users = room()
+    cid = publish(users)
+    sponsor(users, 5000)
+    key = str(uuid4())
+    iid = start(users, cid, 2000, key).json()["id"]
+    assert start(users, cid, 2000, key).json()["id"] == iid
+    assert start(users, cid, 1999, key).status_code == 409
+    with ThreadPoolExecutor(5) as pool:
+        results = list(pool.map(lambda _: confirm(users, iid), range(5)))
+    assert all(
+        r == results[0] and r["matched"] == 1000 and r["status"] == "confirmed"
+        for r in results
+    )
+    assert (
+        client.get("/v1/sponsor/funds", headers=users["sponsor"]).json()["available"]
+        == 4000
+    )
+    assert client.get("/v1/work", headers=users["shelter"]).json()[0]["raised"] == 3000
+    assert (
+        client.get(f"/v1/contributions/{iid}", headers=room()["donor"]).status_code
+        == 404
+    )
+    with connect() as conn:
+        assert conn.execute(
+            "select count(*) n,sum(sen) balance from ledger where intent=%s", (iid,)
+        ).fetchone() == {"n": 3, "balance": 0}
+        workspace = conn.execute(
+            "select room from intents where id=%s", (iid,)
+        ).fetchone()["room"]
+        with pytest.raises(HTTPException):
+            settle(conn, workspace, iid, 2000, b"bad")
+        assert (
+            settle(conn, workspace, iid, 3000, sign(f"{iid}:MYR:3000"))["status"]
+            == "conflict"
+        )
+        assert (
+            conn.execute(
+                "select count(*) n from postings where intent=%s", (iid,)
+            ).fetchone()["n"]
+            == 1
+        )
+
+
+@pytest.mark.parametrize("trial", range(3))
+def test_contention(trial):
+    users = room()
+    sponsor(users, 1000)
+    ids = [start(users, publish(users), 800).json()["id"] for _ in range(2)]
+    with ThreadPoolExecutor(2) as pool:
+        assert sorted(pool.map(lambda iid: confirm(users, iid)["matched"], ids)) == [
+            200,
+            800,
+        ]
+
+
+def test_capacity():
+    users = room()
+    sponsor(users, 1000)
+    cid = publish(users, 500)
+    a, b = [start(users, cid, 400).json()["id"] for _ in range(2)]
+    assert confirm(users, a)["matched"] == 100
+    assert confirm(users, b)["status"] == "review"
+    assert not client.get("/v1/campaigns", headers=users["donor"]).json()
+    assert start(users, cid, 1).status_code == 409
