@@ -21,7 +21,7 @@ app.add_middleware(
 def connect():
     return psycopg.connect(
         host="127.0.0.1",
-        port=55439,
+        port=int(os.getenv("PAW_PORT", "55439")),
         user="paw",
         dbname="paw",
         password=os.environ["POSTGRES_PASSWORD"],
@@ -167,3 +167,10 @@ def discover(conn: DB, user: Actor, preference: str = ""):
             + "remaining share and review recency"
         )
     return sorted(rows, key=lambda r: rank(r, preference))[:50]
+
+
+@app.post("/v1/demo/reset")
+def reset(conn: DB, user: Actor):
+    require(user, "shelter")
+    conn.execute("update actors set expires=now() where room=%s", (user["room"],))
+    return demo(conn)

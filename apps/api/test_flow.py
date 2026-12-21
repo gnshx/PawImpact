@@ -184,3 +184,40 @@ def test_no_sponsor():
     result = confirm(users, iid)
     assert result["status"] == "confirmed" and result["matched"] == 0
     assert client.get("/v1/campaigns", headers=users["donor"]).json() == []
+
+
+def test_private_upload():
+    users = room()
+
+    def upload(body, mime="text/plain"):
+        return client.post(
+            "/v1/assets/uploads",
+            headers={**users["shelter"], "content-type": mime},
+            content=body,
+        )
+
+    assert upload(b"x" * 2001).status_code == 413
+    assert upload(b"hello", "image/png").status_code == 415
+    for bad in [b"abcde\x00", b"<html>", b"\xfftext"]:
+        assert upload(bad).status_code == 422
+    asset = upload(b"synthetic estimate").json()["id"]
+    url = "/v1/assets/" + asset
+    assert client.get(url, headers=users["shelter"]).text == "synthetic estimate"
+    assert client.get(url, headers=users["donor"]).status_code == 403
+    assert client.get(url, headers=room()["shelter"]).status_code == 404
+    with connect() as conn:
+        conn.execute("update evidence_objects set expires=now() where id=%s", (asset,))
+    assert client.get(url, headers=users["shelter"]).status_code == 404
+
+
+def test_reset():
+    users = room()
+    assert client.post("/v1/demo/reset", headers=users["donor"]).status_code == 403
+    fresh = client.post("/v1/demo/reset", headers=users["shelter"]).json()
+    assert client.get("/v1/campaigns", headers=users["donor"]).status_code == 401
+    assert (
+        client.get(
+            "/v1/work", headers={"Authorization": "Bearer " + fresh["shelter"]}
+        ).json()
+        == []
+    )

@@ -33,3 +33,6 @@ Open http://127.0.0.1:3210 in one tab. In Shelter, save a fictional RM100 case a
 
 ### Scope
 This is a local walkthrough. The browser holds all four demo capabilities in session storage. No external authentication, file uploads, real transfers or partner connections. Each new independent tab session starts empty. Approval publishes a single snapshot. All amounts refer to simulation. See docs/discovery.md for evidence and limitations.
+
+### Isolated foundation checks
+Run `bash scripts/fresh.sh` from the repo root after staging changes to exercise the Git index with disposable PostgreSQL on 55448, a new Python environment and a clean npm build. Requires Docker and unused port 55448. With the API running, `uv run python scripts/seed.py` creates a fresh synthetic draft and saves its four short-lived capabilities in a private ignored file. Never share those files. POST /v1/demo/reset with shelter authorization expires all four keys and starts a separate empty workspace. It preserves history. Plain text uploads are for synthetic estimates only, restricted to the shelter until submitted, with 15-minute staging access.

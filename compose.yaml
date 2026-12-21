@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_USER: paw
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set a local password}
-    ports: ["127.0.0.1:55439:5432"]
+    ports: ["127.0.0.1:${PAW_PORT:-55439}:5432"]
     healthcheck:
       test: ["CMD", "pg_isready", "-U", "paw"]
       interval: 2s
