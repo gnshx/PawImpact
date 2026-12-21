@@ -1,0 +1,27 @@
+# Discovery record · 21 December 2026
+
+## Data card
+Read-only metadata and two train CSVs from [AI Fur Good](https://www.kaggle.com/competitions/petfinder-ai-fur-good/data), PetFinder.my via Kaggle CLI. File paths relative to ignored artifacts. Counts use CSV records and stripped empty strings. Sentinel codes were not interpreted.
+
+* petfinder-adoption-prediction/train/train.csv, SHA256 589f0edc5cac690b64e123528025f7a5a571ffa096f620260187917b1c7c6e2b. 14,993 rows × 24 fields. 14,993 distinct PetID, 5,595 RescuerID, 1,257 blank Name, no other blanks. Species, age, breed, care attributes, media counts, fee, region, free text and AdoptionSpeed. Redact names, IDs and potentially identifying stories. Group by rescuer and deduplicate pets before any adoption study.
+* petfinder-pawpularity-score/train.csv, SHA256 e4abd43ce55f42388d3bcb9cfcb97168c6a3387aa8dd694da1d3bf1bfac65d0c. 9,912 rows × 14 fields, 9,912 distinct Id, no blanks. Twelve photo flags and Pawpularity. Group duplicate photos and pets before splitting. Images may identify people.
+
+Neither has event timestamps, donor impressions, relevance judgments or contribution outcomes. No inference about other files. Listing paginated, media, test and auxiliary data outside this audit. Competition access does not establish redistribution or product rights. Terms and complete inventory pending review before use. No training, redistribution, public samples or live site access. Keep all downloads and outputs under artifacts/.
+
+## Decisions and hypotheses before tests
+1. Next.js → FastAPI modular monolith → PostgreSQL. One atomic transaction locks campaign then fund, so concurrent confirmations cannot spend the last sen twice. One active fund per isolated demo, 1:1, all categories, contribution cap and remaining goal. Reserve and settle within one transaction. Signed simulated confirmations only. Positive restricted credits offset negative clearing and sponsor entries. Late payments require review.
+2. Each browser controls a separate synthetic exercise with distinct role capabilities. Reviewer is a separate demo actor under the same tester's control. Never use this trust model with real users. Private plain text evidence only until private storage, scanning, expiry and consent are tested. Prevent cross-exercise ID lookup, HTML injection, replay, tampered events and overspend. Require real identity, MFA, quotas, retention rules and independent reviewers before pilot.
+3. B2-v1 ranks eligible snapshots by 50% explicit species preference, 40% gap fraction, 10% freshness declining over 30 days, stable ID tie. No paid inference or exposure tracking. Test whether B2 improves NDCG@5 over newest and gap baselines on future consented 0–3 judgments grouped by participant and campaign. Require positive paired bootstrap lower bound and review category exposure before promotion. No labels today.
+4. Compare A0 none, A1 arrival and A2 largest gap first on identical seeded synthetic demand. Hypothesis A2 shifts allocation toward larger gaps without reducing utilization. Require zero budget, gap and cap violations. Report coverage trade-offs. Real-time stays A1.
+
+## Task board and wireflows
+|Gate|Exit check|
+|---|---|
+|FR12,14 discovery|Record source hashes, rights limits and hypotheses. Keep real data off demo.|
+|FR02,05,08,12 core|Run deterministic fixtures, policy notebook, boundaries and randomized caps before DB work. Exposure evaluation pending pilot.|
+|FR01–04,13 shelter|Animal → single care purpose and MYR goal → private estimate → draft → submit → reviewer reads evidence → publish. Block donor reads.|
+|FR06–08,14 sponsor and donor|Budget and cap → activate → discover → inspect need → review estimate → confirm → receipt → shelter total. Run S01–04 including concurrent duplicate and exhaustion on PostgreSQL.|
+|FR09–11,15 release blockers|Reversal and reconciliation drill, updates, abuse reports and audit per S05–08 before release.|
+
+Local only, external spend cap RM0. Candidate single host budget ceiling RM50/month subject to quotes and load tests. For 1,000 MAU × 3 sessions × 2 uncached list calls plan 6,000 ranking calls. Measure CPU separately from hosting, operations and processing.
+Pilot draft, unsent. “Would you try a synthetic rescue case and tell us how long it takes and which evidence you would expect? Participation is voluntary. Please share no personal records.” Seek organizer clarification on allowed uses and shelter consent before recruitment.
