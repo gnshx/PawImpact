@@ -1,4 +1,8 @@
 # PawImpact
+![PawImpact sandbox home](docs/gallery/cover.png)
+
+[Results](docs/research.md) · [Notebook](ml/allocation.ipynb) · [Staging and recovery](docs/operations.md) · [Release status](docs/phases.md)
+
 Independent animal welfare fundraising sandbox. Synthetic cases only. No partner integration, disbursements or live payments.
 
 [Blueprint](docs/00-START-HERE.md) · [Decisions and delivery gates](docs/discovery.md)

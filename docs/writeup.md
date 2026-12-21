@@ -1,0 +1,37 @@
+# PawImpact · How far can a shelter stretch a matching fund?
+
+A shelter needs RM100 for recovery meals. A supporter wants to give RM20. A sponsor has RM50 to match contributions, capped at RM10 per gift. What can the shelter count on if the confirmation arrives twice, the sponsor runs out, or the gift is refunded?
+
+PawImpact is an independent prototype for answering those questions. The case above is synthetic. The project has no live PetFinder.my integration, sponsor contracts or payment processing.
+
+## From care plan to receipt
+
+A shelter enters a fictional care plan and a private estimate. Submitting freezes the content. A reviewer checks the estimate and records a reason. Donors see approved campaigns with funding gaps, review dates and an explanation of the ranking. They can report a concern, and a reviewer can pause new contributions while investigating. Shelter updates need review before publication.
+
+At checkout the donor sees a tentative match. The simulator confirms the direct contribution, then calculates the match using the current sponsor balance, remaining goal, contribution size and cap. The demo allows one 1:1 fund per exercise. With the example above, the shelter sees RM30 confirmed and RM70 remaining. The sponsor has RM40 left. Replaying the confirmation adds nothing. A full simulated refund restores RM50 to the fund.
+
+All accounting is in integer MYR sen. Each posted amount has an offsetting entry. A reversal leaves the original in place. A confirmation after the campaign fills goes to review without redirecting the contribution. No beneficiary is paid. A real pilot would require an approved processor, verified beneficiary account, explicit restrictions and refund terms, and reconciliation against actual settlement records. PawImpact would track the restricted amount due to the shelter and show disbursement only after receiving evidence of a payout.
+
+## What the evidence supports
+
+We inspected the two optional training tables, containing 14,993 adoption profiles and 9,912 photo records. Their targets measure adoption speed and photo popularity. Neither establishes donation intent. The public-source notebook uses original synthetic scenarios only. No live listings were queried.
+
+The deployed sandbox ranks eligible cases by explicit species preference (50%), remaining goal fraction (40%) and review recency (10%). Across 100 held-out synthetic queries, all 500 top-five slots matched the preferred species. This illustrates a risk of the rule. No top five contained both species. In a separate 100-query simulation, an optional diversity rule showed both species in every top five, reducing preference alignment from 100% to 80%. Only consented human judgments could establish whether users find this helpful.
+
+We also compared two sponsor strategies on the same demand. Arrival order matches each gift immediately. Batch max-min allocation raises awards together until a cap or the budget binds. We checked the optimizer against exhaustive enumeration on 640 small cases. We then ran 300 paired trials at three budget levels with 50 distinct requests per trial, using independent uniform gift amounts and gaps and a RM10 cap.
+
+At RM50 both policies spent the full budget. Average campaigns receiving at least RM1 increased from 6.21 to 48.39 under max-min allocation. The paired difference was 42.18 campaigns with a 95% bootstrap interval of 41.88 to 42.46 under the simulation. Mean award size fell from about RM7.90 to RM1. The threshold equals the budget divided by the number of requests, making coverage sensitive to small changes. At zero and ample budgets there was no coverage difference. Batching also requires knowing later requests. We kept arrival order for immediate settlement and exposed max-min as a sponsor preview.
+
+## Reliability and costs
+
+During a local staging test, 80 browse requests and 20 two-step contribution journeys completed successfully. The 95th percentiles were 51 ms and 110 ms respectively. Concurrent confirmations and refunds, sponsor exhaustion, expired intents, evidence isolation and a deliberate accounting discrepancy are covered by tests. These are local checks with synthetic identities.
+
+At 1,000 monthly users, three sessions per user and two lists per session imply 6,000 ranking calls. Sorting 25 cases per call consumed about 0.05 local CPU seconds in aggregate, excluding networking, databases and application overhead. There is no paid inference service.
+
+| Hypothetical donor share | Direct gifts at RM20 each | Assumed monthly infrastructure | Cost share |
+|---|---:|---:|---:|
+| 2% | RM400 | RM50 | 12.5% |
+| 5% | RM1,000 | RM50 | 5% |
+| 10% | RM2,000 | RM50 | 2.5% |
+
+RM50 is a planning ceiling. These scenarios exclude processor fees, labor, taxes and sponsor funds. No real conversion rate or fundraising lift has been measured. The next useful study is an opt-in shelter walkthrough measuring time to publish, comprehension and the evidence burden.

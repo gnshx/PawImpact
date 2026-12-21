@@ -21,6 +21,7 @@ jobs:
           bash scripts/migrate.sh
           uv sync --locked
           bash scripts/check-core.sh
+          uv run --locked python scripts/release.py
           bash scripts/test.sh
       - run: |
           cd apps/web
