@@ -17,3 +17,10 @@ dev = [
     "pytest>=9.2.0",
     "ruff>=0.17.8",
 ]
+research = [
+    "jax>=0.12.2",
+    "numpy>=2.5.5",
+    "pillow>=13.0.0",
+    "scikit-learn>=1.10.0",
+    "scipy>=1.18.1",
+]

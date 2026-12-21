@@ -23,6 +23,7 @@ jobs:
           bash scripts/check-core.sh
           uv run --locked python scripts/release.py
           bash scripts/test.sh
+          uv run --locked --group research python -m pytest -q ml/tests
       - run: |
           cd apps/web
           npm ci
