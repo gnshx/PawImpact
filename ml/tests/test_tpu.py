@@ -139,3 +139,16 @@ def test_modalities(tmp_path):
             assert features(task, name, row, image).shape == (1, width)
     with pytest.raises(ValueError):
         features("attention", "fusion", row, None)
+
+
+def test_collection_gate(monkeypatch):
+    from ml.tpu import collect
+
+    for state, exc in [("QUEUED", TimeoutError), ("ERROR", RuntimeError)]:
+        monkeypatch.setattr(
+            collect, "kaggle", lambda *args, s=state: f"KernelWorkerStatus.{s}"
+        )
+        with pytest.raises(exc):
+            collect.wait_for("fake-test", 0)
+    monkeypatch.setattr(collect, "kaggle", lambda *args: "KernelWorkerStatus.COMPLETE")
+    collect.wait_for("fake-test", 0)
