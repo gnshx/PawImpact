@@ -25,3 +25,14 @@ select issue,count(*) from open_issues group by issue;
 Review also queries open issues live within the current exercise. For a late, unposted event, verify the reference and record a reason for the synthetic return. No funds move. The original event stays in discrepancies. A separate immutable return removes only the associated manual review from open_issues. Ledger inconsistencies and conflicting provider payloads remain visible for investigation. Freeze the exercise and investigate those discrepancies before continuing. Use the refund control on a confirmed receipt for a compensating reversal.
 
 Quiesce the API including the worker for a restore drill. The comparison includes activity and return counts, share counts, daily snapshot counts and a digest of the stored image bytes. Treat the database and its backups as confidential even in the sandbox.
+
+## Temporary Linux user services
+For a previously built developer setup on a systemd workstation with an existing .env and migrated database, these commands keep the loopback app available independently of an editor shell. They create transient user services. Run from the project root with ports 8210 and 3210 free.
+
+```sh
+systemd-run --user --collect --unit=pawimpact-api -p WorkingDirectory="$PWD" -p EnvironmentFile="$PWD/.env" "$PWD/.venv/bin/uvicorn" apps.api.server:app --host 127.0.0.1 --port 8210 --no-access-log
+systemd-run --user --collect --unit=pawimpact-web -p WorkingDirectory="$PWD/apps/web" "$(command -v node)" node_modules/next/dist/bin/next start -H 127.0.0.1 -p 3210
+systemctl --user is-active pawimpact-api pawimpact-web
+```
+
+Stop before rebuilding with `systemctl --user stop pawimpact-web pawimpact-api`. The database has a separate lifecycle. Run `docker compose stop` in this checkout when finished.

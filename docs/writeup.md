@@ -6,17 +6,19 @@ PawImpact is an independent prototype for answering those questions. The case ab
 
 ## From care plan to receipt
 
-A shelter enters a fictional care plan and a private estimate. Submitting freezes the content. A reviewer checks the estimate and records a reason. Donors see approved campaigns with funding gaps, review dates and an explanation of the ranking. They can report a concern, and a reviewer can pause new contributions while investigating. Shelter updates need review before publication.
+A shelter sets a beneficiary, care plan, funding goal and deadline, with an optional itemized budget and consented photo. Estimates remain private. Submitting freezes the content. A reviewer checks the estimate and records a reason. Donors see approved campaigns with funding gaps, review dates and an explanation of the ranking. They can report a concern, and a reviewer can pause new contributions while investigating. Shelter updates need review before publication. Revocable links let a second browser use one case with its own contribution history.
 
-At checkout the donor sees a tentative match. The simulator confirms the direct contribution, then calculates the match using the current sponsor balance, remaining goal, contribution size and cap. The demo allows one 1:1 fund per exercise. With the example above, the shelter sees RM30 confirmed and RM70 remaining. The sponsor has RM40 left. Replaying the confirmation adds nothing. A full simulated refund restores RM50 to the fund.
+At checkout the donor sees a tentative match. The simulator confirms the direct contribution, then calculates the match using the current sponsor balance, remaining goal, contribution size and cap. One fund per exercise supports category restrictions, expiry, rates of 25%, 50% or 100% and per-case caps. With the example above, the shelter sees RM30 confirmed and RM70 remaining. The sponsor has RM40 left. Replaying the confirmation adds nothing. A full simulated refund restores RM50 to the fund.
 
-All accounting is in integer MYR sen. Each posted amount has an offsetting entry. A reversal leaves the original in place. A confirmation after the campaign fills goes to review without redirecting the contribution. No beneficiary is paid. A real pilot would require an approved processor, verified beneficiary account, explicit restrictions and refund terms, and reconciliation against actual settlement records. PawImpact would track the restricted amount due to the shelter and show disbursement only after receiving evidence of a payout.
+All accounting is in integer MYR sen. Each posted amount has an offsetting entry. A reversal leaves the original in place. A confirmation after the campaign fills goes to review without redirecting the contribution. Reviewers can record a simulated return with a reason. An in-process worker collects activity and runs a daily reconciliation while the API is online. No beneficiary is paid. A real pilot would require an approved processor, verified beneficiary account, explicit restrictions and refund terms, and reconciliation against actual settlement records. PawImpact would track the restricted amount due to the shelter and show disbursement only after receiving evidence of a payout.
 
 ## What the evidence supports
 
 We inspected the two optional training tables, containing 14,993 adoption profiles and 9,912 photo records. Their targets measure adoption speed and photo popularity. Neither establishes donation intent. The public-source notebook uses original synthetic scenarios only. No live listings were queried.
 
-The deployed sandbox ranks eligible cases by explicit species preference (50%), remaining goal fraction (40%) and review recency (10%). Across 100 held-out synthetic queries, all 500 top-five slots matched the preferred species. This illustrates a risk of the rule. No top five contained both species. In a separate 100-query simulation, an optional diversity rule showed both species in every top five, reducing preference alignment from 100% to 80%. Only consented human judgments could establish whether users find this helpful.
+In a separate private Tesla T4 study, we trained six networks using grouped splits. Held-out adoption-speed log loss fell from 1.4552 for the constant baseline to 1.3773 for the selected profile network across 2,101 records. The photo popularity model’s RMSE improvement was inconclusive. These proxies stay out of funding and ranking decisions.
+
+The local sandbox ranks eligible cases by explicit species preference (50%), remaining goal fraction (40%) and review recency (10%). Across 100 held-out synthetic queries, all 500 top-five slots matched the preferred species. This illustrates a risk of the rule. No top five contained both species. In a separate 100-query simulation, an optional diversity rule showed both species in every top five, reducing preference alignment from 100% to 80%. Only consented human judgments could establish whether users find this helpful.
 
 We also compared two sponsor strategies on the same demand. Arrival order matches each gift immediately. Batch max-min allocation raises awards together until a cap or the budget binds. We checked the optimizer against exhaustive enumeration on 640 small cases. We then ran 300 paired trials at three budget levels with 50 distinct requests per trial, using independent uniform gift amounts and gaps and a RM10 cap.
 
@@ -24,7 +26,7 @@ At RM50 both policies spent the full budget. Average campaigns receiving at leas
 
 ## Reliability and costs
 
-During a local staging test, 80 browse requests and 20 two-step contribution journeys completed successfully. The 95th percentiles were 51 ms and 110 ms respectively. Concurrent confirmations and refunds, sponsor exhaustion, expired intents, evidence isolation and a deliberate accounting discrepancy are covered by tests. These are local checks with synthetic identities.
+During a local staging test, 80 browse requests and 20 two-step contribution journeys completed successfully. The 95th percentiles were 77 ms and 211 ms respectively. Concurrent confirmations and refunds, sponsor exhaustion, expired intents, evidence isolation and a deliberate accounting discrepancy are covered by tests. These are local checks with synthetic identities.
 
 At 1,000 monthly users, three sessions per user and two lists per session imply 6,000 ranking calls. Sorting 25 cases per call consumed about 0.05 local CPU seconds in aggregate, excluding networking, databases and application overhead. There is no paid inference service.
 

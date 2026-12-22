@@ -68,7 +68,7 @@ try {
   await page.evaluate(() => window.scrollTo(0, 0));
   await click("Review");
   await type("Reason", "The sample estimate matches the goal.");
-  await shot("review");
+  await shot("review", true);
   await say(
     "A separate reviewer role checks the estimate and records a reason.",
   );
@@ -101,7 +101,7 @@ try {
   );
   await click("Confirm simulation");
   await page.getByText(/Total RM 30/).waitFor();
-  await shot("receipt");
+  await shot("receipt", true);
   await say("RM 20 plus RM 10 gives Clover RM 30 in simulated funding.");
   await click("Replay confirmation");
   await say("Replay the same event. The receipt and ledger stay unchanged.");

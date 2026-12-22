@@ -11,7 +11,17 @@ Independent animal welfare fundraising sandbox. Synthetic cases only. No partner
 
 Use short topic branches and reviewed merges to main after bootstrap. MIT proposed for original code pending owner approval. No license granted for competition data or third-party assets.
 
-## Local setup
+## Try the sandbox locally
+With Python 3.13, uv, Docker Compose, Node 24+ and OpenSSL available, run the following from the repository root.
+
+```sh
+(cd apps/web && npm ci)
+bash scripts/stage.sh
+```
+
+Open [PawImpact](http://127.0.0.1:3211) once the API starts. This isolated local build generates its own database password. Keep this terminal open. To stop, press Ctrl+C and run `docker compose --env-file artifacts/stage/.env -p pawimpactstage stop`. The volume retains the synthetic data. The separate developer setup below uses different ports and a separate database.
+
+## Developer setup
 Use Python 3.13, uv, Docker Compose and Node 24+. Run from this directory in a fresh clone.
 
 ```sh
