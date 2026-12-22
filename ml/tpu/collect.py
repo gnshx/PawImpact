@@ -41,7 +41,16 @@ def wait_for(job, minutes):
         previous = state
         if state == "COMPLETE":
             return
-        if state in {"ERROR", "CANCELLED", "CANCELED", "FAILED"}:
+        if state in {
+            "CANCEL_REQUESTED",
+            "CANCEL_ACKNOWLEDGED",
+            "CANCELLED",
+            "CANCELED",
+        }:
+            raise RuntimeError(
+                f"Kaggle reported {state}. Collection stopped without retrying training."
+            )
+        if state in {"ERROR", "FAILED"}:
             raise RuntimeError("Training terminated. Inspect private logs.")
         if time.monotonic() >= stop:
             raise TimeoutError("No completed TPU run yet")

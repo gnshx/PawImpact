@@ -152,3 +152,16 @@ def test_collection_gate(monkeypatch):
             collect.wait_for("fake-test", 0)
     monkeypatch.setattr(collect, "kaggle", lambda *args: "KernelWorkerStatus.COMPLETE")
     collect.wait_for("fake-test", 0)
+
+
+@pytest.mark.parametrize(
+    "state", ["CANCEL_REQUESTED", "CANCEL_ACKNOWLEDGED", "CANCELLED", "CANCELED"]
+)
+def test_collection_cancel(monkeypatch, state):
+    from ml.tpu import collect
+
+    monkeypatch.setattr(
+        collect, "kaggle", lambda *args: f'job has status "KernelWorkerStatus.{state}"'
+    )
+    with pytest.raises(RuntimeError, match=state):
+        collect.wait_for("fake-test", 0)
