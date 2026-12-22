@@ -1,0 +1,90 @@
+{
+  "single": {
+    "A1": {
+      "closed": 7.79,
+      "utilization": 0.8849,
+      "never_supported": 13.22,
+      "open_case_days": 259.72,
+      "jain": 0.4894
+    },
+    "A2": {
+      "closed": 6.11,
+      "utilization": 0.8955,
+      "never_supported": 4.36,
+      "open_case_days": 270.7,
+      "jain": 0.5801
+    },
+    "A3": {
+      "closed": 3.67,
+      "utilization": 0.0675,
+      "never_supported": 32.33,
+      "open_case_days": 265.46,
+      "jain": 0.0989
+    },
+    "A4": {
+      "closed": 3.66,
+      "utilization": 0.0673,
+      "never_supported": 32.34,
+      "open_case_days": 265.55,
+      "jain": 0.0986
+    },
+    "A5": {
+      "closed": 7.35,
+      "utilization": 0.8792,
+      "never_supported": 10.99,
+      "open_case_days": 261.82,
+      "jain": 0.5007
+    },
+    "deadline": {
+      "closed": 3.66,
+      "utilization": 0.0673,
+      "never_supported": 32.34,
+      "open_case_days": 265.55,
+      "jain": 0.0986
+    }
+  },
+  "restricted_split": {
+    "A1": {
+      "closed": 7.45,
+      "utilization": 0.8328,
+      "never_supported": 13.35,
+      "open_case_days": 260.17,
+      "jain": 0.4708
+    },
+    "A2": {
+      "closed": 6.11,
+      "utilization": 0.843,
+      "never_supported": 4.38,
+      "open_case_days": 268.59,
+      "jain": 0.5306
+    },
+    "A3": {
+      "closed": 3.57,
+      "utilization": 0.0652,
+      "never_supported": 32.43,
+      "open_case_days": 266.69,
+      "jain": 0.0962
+    },
+    "A4": {
+      "closed": 3.59,
+      "utilization": 0.0657,
+      "never_supported": 32.41,
+      "open_case_days": 266.73,
+      "jain": 0.0967
+    },
+    "A5": {
+      "closed": 6.96,
+      "utilization": 0.8171,
+      "never_supported": 10.95,
+      "open_case_days": 262.53,
+      "jain": 0.471
+    },
+    "deadline": {
+      "closed": 3.6,
+      "utilization": 0.066,
+      "never_supported": 32.4,
+      "open_case_days": 266.72,
+      "jain": 0.097
+    }
+  }
+}

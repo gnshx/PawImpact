@@ -252,3 +252,29 @@ test("Revision, competing receipts, reviewer return and reset", async ({
   await expect(guest.getByText(/link is unavailable/)).toBeVisible();
   await guest.close();
 });
+test("Sponsor lab compares all five plans without spending", async ({
+  page,
+}) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Sponsor", exact: true }).click();
+  await page.getByText("Fundraising intelligence lab").click();
+  await page.getByLabel("Expected requests").fill("20");
+  await page.getByText("Compare five policies").click();
+  await expect(page.getByText("A3 · Most completions")).toBeVisible();
+  await expect(page.locator(".lab article")).toHaveCount(5);
+  await expect(page.locator(".lab article").nth(2)).toContainText(
+    "3.00 completed",
+  );
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await page.getByLabel("Scenario budget").fill("5");
+  await page.getByText("Compare five policies").click();
+  await expect(page.locator(".lab article").nth(2)).toContainText(
+    "0.00 completed",
+  );
+  await expect(page.getByText("Activate simulated fund")).toBeEnabled();
+});

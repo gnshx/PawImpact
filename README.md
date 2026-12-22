@@ -1,4 +1,5 @@
 # PawImpact
+[Interactive milestone research notebook](ml/milestones.ipynb) · [Rolling demand study](docs/longitudinal.json)
 [Public Neon sandbox](https://pawimpact-brown.vercel.app) · [Hosting and widget guide](docs/public-demo.md)
 
 [Milestone optimizer](docs/milestones.md)

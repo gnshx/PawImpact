@@ -1,4 +1,5 @@
 "use client";
+import { Lab } from "./Lab";
 import { useEffect, useState, FormEvent } from "react";
 import {
   PawPrint,
@@ -688,6 +689,11 @@ export default function Page() {
           {role === "sponsor" && (
             <>
               <h1>Matching fund</h1>
+              {!standalone && (
+                <Lab
+                  simulate={(body) => api("sponsor/lab", keys!.sponsor, body)}
+                />
+              )}
               <Activity
                 role={role}
                 items={items}

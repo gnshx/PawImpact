@@ -54,3 +54,35 @@ def test_preview():
     assert not reviewed([row], Fund(budget=5000, cap=2000, category="Shelter"))["cases"]
     with pytest.raises(ValueError):
         plan([], True, "A1")
+
+
+def test_lab():
+    from apps.api.lab import Scenario, compare
+    from apps.api.test_flow import client, room
+
+    s = Scenario(
+        count=5,
+        budget=5000,
+        cap=5000,
+        minimum=1,
+        partial=True,
+        arrivals=20,
+        items=[
+            {"cost": x, "weight": w}
+            for x, w in zip([1500, 3000, 1000, 4500, 2000], [2, 3, 1, 5, 2])
+        ],
+    )
+    result = compare(s)
+    assert result == compare(s)
+    assert result["results"][2]["complete"] == 3
+    assert all(0 <= x["utilization"] <= 1 for x in result["results"])
+    u = room()
+    for role, code in [("donor", 403), ("sponsor", 200)]:
+        assert (
+            client.post(
+                "/v1/sponsor/lab", headers=u[role], json=s.model_dump()
+            ).status_code
+            == code
+        )
+    s.arrivals = 0
+    assert all(x["complete"] == x["utilization"] == 0 for x in compare(s)["results"])

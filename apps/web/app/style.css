@@ -307,3 +307,33 @@ article,
     border: none;
   }
 }
+.lab {
+  background: #e8f0e3;
+  padding: clamp(14px, 3vw, 30px);
+  border-radius: 20px;
+  margin: 16px 0;
+}
+.lab > summary {
+  font-size: 20px;
+  color: #18472e;
+}
+.labfields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr));
+  gap: 12px;
+}
+.labfields > div {
+  background: #f5f7f2;
+  padding: 12px;
+  border-radius: 12px;
+}
+.labfields > div,
+.labfields > label {
+  min-width: 0;
+}
+.labfields button {
+  padding: 8px;
+}
+.lab article h2 {
+  font-size: 24px;
+}

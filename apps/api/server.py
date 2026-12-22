@@ -6,6 +6,7 @@ from fastapi import Header
 from .database import hosted
 from .funding import router
 from .hosting import Hosted
+from .lab import router as lab
 from .limits import Quota
 from .main import DB, app, check
 from .operations import router as operations
@@ -15,6 +16,7 @@ from .worker import router as background
 from .worker import tick
 
 app.include_router(router)
+app.include_router(lab)
 app.include_router(storage_router)
 
 
