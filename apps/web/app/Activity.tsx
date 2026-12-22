@@ -37,9 +37,34 @@ export function Activity({
           {issues.length === 0
             ? "No discrepancies in this exercise."
             : issues.map((x, i) => (
-                <p key={i}>
-                  {x.issue} · {x.id}
-                </p>
+                <div key={i}>
+                  <p>
+                    {x.issue} · {x.id}
+                  </p>
+                  {x.issue === "manual review" && (
+                    <form
+                      onSubmit={(e) => {
+                        e.preventDefault();
+                        write(
+                          "review/returns/" + x.id,
+                          Object.fromEntries(new FormData(e.currentTarget)),
+                          "Simulated return recorded. No funds posted.",
+                        );
+                      }}
+                    >
+                      <label>
+                        Reason for returning unposted payment
+                        <input
+                          required
+                          name="reason"
+                          minLength={3}
+                          maxLength={200}
+                        />
+                      </label>
+                      <button>Record simulated return</button>
+                    </form>
+                  )}
+                </div>
               ))}
         </details>
         {items.map((x) => (

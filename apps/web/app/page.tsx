@@ -56,6 +56,11 @@ type Fund = {
   expires: string;
 };
 type Receipt = {
+  terms?: Pick<Fund, "cap" | "ratio" | "category" | "campaign_cap" | "expires">;
+  returned_at?: string;
+  posted?: string;
+  refunded_at?: string;
+  expires: string;
   id: string;
   amount: number;
   estimate: number;
@@ -130,6 +135,15 @@ export default function Page() {
     [generation, bump] = useState(0),
     [search, setSearch] = useState(""),
     [items, setItems] = useState([]),
+    [audit, setAudit] = useState<
+      {
+        id: string;
+        at: string;
+        action: string;
+        animal: string;
+        reason?: string;
+      }[]
+    >([]),
     [issues, setIssues] = useState([]),
     [mixed, setMixed] = useState(false),
     [estimate, setEstimate] = useState<{
@@ -159,8 +173,10 @@ export default function Page() {
   }
   async function load(k: Keys, r: Role, p = pref, m = mixed) {
     setItems(await api("dashboard", k[r]));
-    if (r === "reviewer")
+    if (r === "reviewer") {
       setIssues(await api("review/reconciliation/run", k[r], {}));
+      setAudit(await api("review/audit", k[r]));
+    }
     if (r === "sponsor") setFund(await api("sponsor/funds", k[r]));
     else if (r !== "donor") setRows(await api("work", k[r]));
     else if (guest) select(await api("campaigns/" + selected!.id, k.donor));
@@ -229,6 +245,7 @@ export default function Page() {
     setFilter("All");
     setItems([]);
     setIssues([]);
+    setAudit([]);
     setEstimate(undefined);
     setRole(r);
     setRows([]);
@@ -522,6 +539,56 @@ export default function Page() {
                 )}
               </form>
               <h2>Your campaigns</h2>
+              {rows.length > 0 && (
+                <button
+                  className="back"
+                  onClick={() => {
+                    const csv = [
+                      [
+                        "Case",
+                        "Animal",
+                        "Beneficiary",
+                        "Category",
+                        "Status",
+                        "Goal (sen)",
+                        "Raised (sen)",
+                      ],
+                      ...rows.map((c) => [
+                        c.id,
+                        c.animal,
+                        c.beneficiary,
+                        c.category,
+                        c.availability || c.status,
+                        c.goal,
+                        c.raised,
+                      ]),
+                    ]
+                      .map((row) =>
+                        row
+                          .map((value) => {
+                            const raw = String(value);
+                            return (
+                              '"' +
+                              (/^[\s]*[=+@-]/.test(raw) ? "'" : "") +
+                              raw.replaceAll('"', '""') +
+                              '"'
+                            );
+                          })
+                          .join(","),
+                      )
+                      .join("\r\n");
+                    const a = document.createElement("a");
+                    a.href = URL.createObjectURL(
+                      new Blob([csv], { type: "text/csv;charset=utf-8" }),
+                    );
+                    a.download = "pawimpact-sandbox.csv";
+                    a.click();
+                    setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+                  }}
+                >
+                  Export campaigns CSV
+                </button>
+              )}
               <Activity
                 role={role}
                 items={items}
@@ -533,6 +600,19 @@ export default function Page() {
           {role === "reviewer" && (
             <>
               <h1>Review queue</h1>
+              <details>
+                <summary>Recent decisions and payments</summary>
+                <p>
+                  Payment events sync each minute. Reopen Review to refresh the
+                  latest 100 actions.
+                </p>
+                {audit.map((event, i) => (
+                  <p key={i}>
+                    {new Date(event.at).toLocaleString()} · {event.animal} ·{" "}
+                    {event.action} {event.reason} · {event.id}
+                  </p>
+                ))}
+              </details>
               <Activity
                 role={role}
                 items={items}
@@ -1002,7 +1082,9 @@ export default function Page() {
                         {receipt.status === "pending"
                           ? "Review simulation"
                           : receipt.status === "review"
-                            ? "Manual review required · No funding posted"
+                            ? receipt.returned_at
+                              ? "Simulation returned · No funding posted"
+                              : "Manual review required · No funding posted"
                             : receipt.status === "failed"
                               ? "Simulation declined · Nothing posted"
                               : receipt.status === "refunded"
@@ -1010,6 +1092,40 @@ export default function Page() {
                                 : "Confirmed simulation"}
                       </h3>
                       <p>Reference {receipt.id}</p>
+                      {receipt.posted && (
+                        <p>
+                          Posted · {new Date(receipt.posted).toLocaleString()}
+                        </p>
+                      )}
+                      {receipt.refunded_at && (
+                        <p>
+                          Refunded ·{" "}
+                          {new Date(receipt.refunded_at).toLocaleString()}
+                        </p>
+                      )}
+                      {receipt.status === "pending" && (
+                        <>
+                          <p>
+                            Confirm by{" "}
+                            {new Date(receipt.expires).toLocaleString()}
+                          </p>
+                          {receipt.terms ? (
+                            <p>
+                              Matching terms · {receipt.terms.category} ·{" "}
+                              {receipt.terms.ratio / 100}% up to{" "}
+                              {money(receipt.terms.cap)} per gift{" "}
+                              {receipt.terms.campaign_cap &&
+                                "and " +
+                                  money(receipt.terms.campaign_cap) +
+                                  " per case"}{" "}
+                              · Ends{" "}
+                              {new Date(receipt.terms.expires).toLocaleString()}
+                            </p>
+                          ) : (
+                            <p>No sponsor fund currently active.</p>
+                          )}
+                        </>
+                      )}
                       {["confirmed", "refunded"].includes(receipt.status) && (
                         <button onClick={() => window.print()}>
                           Print receipt

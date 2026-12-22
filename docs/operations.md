@@ -9,3 +9,19 @@ For code rollback stop the processes, preserve the volume, check out a known com
 One tester controls every synthetic actor. No personal records or real money. Do not expose the API, Next proxy or database on public interfaces. Before multi-user deployment require durable identity and membership, MFA for reviewers, TLS, distributed quotas, isolated credentials, redacted monitoring, retention and consent controls. Current process-local quotas reset on restart. No external connections to partners. No public callback handler. Synthetic provider identity is local and confirmation IDs equal intent IDs.
 
 Authorized future partner clients would map external case IDs to scoped internal IDs in a separate import table. Verify organization and evidence rights before writing any draft. A review decision is always required. A partner-facing read adapter may expose only approved summary fields from GET /v1/campaigns and GET /v1/campaigns/{id}. Room bearer keys are unsuitable as partner credentials. Use dedicated scoped auth, revocation and quotas. Financial integrations require separately authorized hosted checkout and verified events, audit and reconciliation with external settlement records. Use OpenAPI at /openapi.json for the current sandbox contract only.
+
+## Local operator workflow
+The API lifespan starts an in-process worker. On startup and once a minute it copies up to 500 unprocessed events, refunds and simulated returns to the append-only activity log. A unique intent and outcome pair makes redelivery safe. Review shows the most recent 100 entries including immediate campaign decisions. Reopen Review to refresh.
+
+The first worker tick on each UTC day records a cumulative database snapshot in daily_checks. It counts provider events and postings, sums net restricted funds and consumed sponsor commitments in sen, counts open issues and logs a warning on flags. Check service logs for worker failures. It retries after one minute. There is no external paging or backfill for days the service was offline.
+
+Run the following in the staging database for an operator check.
+
+```sql
+select * from daily_checks order by day desc limit 7;
+select issue,count(*) from open_issues group by issue;
+```
+
+Review also queries open issues live within the current exercise. For a late, unposted event, verify the reference and record a reason for the synthetic return. No funds move. The original event stays in discrepancies. A separate immutable return removes only the associated manual review from open_issues. Ledger inconsistencies and conflicting provider payloads remain visible for investigation. Freeze the exercise and investigate those discrepancies before continuing. Use the refund control on a confirmed receipt for a compensating reversal.
+
+Quiesce the API including the worker for a restore drill. The comparison includes activity and return counts, share counts, daily snapshot counts and a digest of the stored image bytes. Treat the database and its backups as confidential even in the sandbox.

@@ -107,7 +107,9 @@ def owned(conn, user, iid):
 
 def receipt(conn, room, iid):
     row = conn.execute(
-        """select id,status,amount,estimate,matched,campaign,expires,posted,(select created from refunds where intent=id) refunded_at from intents
+        """select id,status,amount,estimate,matched,campaign,expires,posted,(select created from refunds where intent=id) refunded_at,
+    (select recorded from simulated_returns where intent=id) returned_at,
+    (select json_build_object('ratio',f.ratio,'category',f.category,'cap',f.cap,'campaign_cap',f.campaign_cap,'expires',f.expires) from funds f where f.room=intents.room) terms from intents
     left join postings on intent=id where room=%s and id=%s""",
         (room, iid),
     ).fetchone()
@@ -282,6 +284,40 @@ def decline(iid: UUID, conn: DB, user: Actor):
 def reconcile(conn: DB, user: Actor):
     require(user, "reviewer")
     return conn.execute(
-        "select issue,id from discrepancies where room=%s order by issue,id",
+        "select issue,id from open_issues where room=%s order by issue,id",
         (user["room"],),
+    ).fetchall()
+
+
+class ReturnReason(Input):
+    reason: str = Field(min_length=3, max_length=200)
+
+
+@router.post("/review/returns/{iid}")
+def record_return(iid: UUID, data: ReturnReason, user: Actor, conn: DB):
+    require(user, "reviewer")
+    result = conn.execute(
+        """insert into simulated_returns(intent,reason)
+        select i.id,%s from intents i where i.id=%s and i.room=%s and status='review'
+        and not exists(select from postings p where p.intent=i.id)
+        on conflict do nothing returning recorded""",
+        (data.reason, iid, user["room"]),
+    ).fetchone()
+    check(result, "No unresolved payment", 404)
+    return result
+
+
+@router.get("/review/audit")
+def audit(user: Actor, conn: DB):
+    require(user, "reviewer")
+    return conn.execute(
+        """select * from (
+    select a.at,c.animal,a.action,c.id,case when a.action in ('published','rejected') then c.reason end reason
+    from actions a join campaigns c on c.id=a.campaign where c.room=%s
+    union all select l.occurred,c.animal,l.outcome,l.intent,
+    case when l.outcome='returned' then r.reason end from activity_log l
+    join intents i on i.id=l.intent join campaigns c on i.campaign=c.id
+    left join simulated_returns r on r.intent=i.id where i.room=%s
+    ) history order by at desc,id limit 100""",
+        (user["room"], user["room"]),
     ).fetchall()

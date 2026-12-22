@@ -61,7 +61,7 @@ def decide(mid: UUID, data: Resolution, user: Actor, conn: DB):
 @router.get("/dashboard")
 def dashboard(user: Actor, conn: DB):
     query = {
-        "donor": """select i.id,c.animal,i.status,i.amount,p.matched,i.campaign from intents i
+        "donor": """select i.id,c.animal,case when exists(select from simulated_returns where intent=i.id) then 'returned' else i.status end status,i.amount,p.matched,i.campaign from intents i
          join campaigns c on i.campaign=c.id left join postings p on p.intent=i.id
          where i.room=%s and i.supporter is not distinct from %s order by i.expires desc limit 100""",
         "shelter": """select count(*) cases,coalesce(sum(raised),0) total,coalesce(sum(goal-raised),0) gap

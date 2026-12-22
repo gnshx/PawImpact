@@ -180,3 +180,66 @@ test("Shared donor link, photo, itemization and private receipts", async ({
   await guest.close();
   await other.close();
 });
+
+test("Revision, competing receipts, reviewer return and reset", async ({
+  page,
+  browser,
+}) => {
+  await page.goto("/");
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await click("Shelter");
+  await page.getByLabel("Animal name").fill("Juno");
+  await page.getByLabel("Care plan").fill("Meal packs");
+  await page.getByLabel("Private estimate").fill("Synthetic meal quote");
+  await page.getByLabel("Funding goal").fill("20");
+  await click("Save draft");
+  await click("Submit for review");
+  await click("Review");
+  await page
+    .getByRole("combobox", { name: "Decision" })
+    .selectOption("rejected");
+  await page.getByLabel("Reason").fill("Specify quantity");
+  await click("Record decision");
+  await click("Shelter");
+  await click("Create revision");
+  await click("Edit draft");
+  await page.getByLabel("Care plan").fill("Seven meal packs");
+  await click("Save changes");
+  await click("Submit for review");
+  await click("Review");
+  await page.getByLabel("Reason").fill("Verified");
+  await click("Record decision");
+  await click("Shelter");
+  const download = page.waitForEvent("download");
+  await click("Export campaigns CSV");
+  expect((await download).suggestedFilename()).toEqual("pawimpact-sandbox.csv");
+  await click("Create donor link");
+  const guest = await browser.newPage();
+  await guest.goto(
+    await page.getByLabel("Donor link", { exact: true }).inputValue(),
+  );
+  await guest.getByText("Review contribution").click();
+  await expect(guest.getByText("Confirm simulation")).toBeVisible();
+  await click("Discover");
+  await click("View care plan");
+  await click("Review contribution");
+  await click("Confirm simulation");
+  await expect(page.getByText(/Total RM 20/)).toBeVisible();
+  await guest.getByText("Confirm simulation").click();
+  await expect(guest.getByText(/Manual review required/)).toBeVisible();
+  await click("Review");
+  await page.getByText(/Reconciliation · 1 flagged/).click();
+  await page.getByLabel("Reason for returning").fill("Already funded");
+  await click("Record simulated return");
+  await expect(page.getByText(/Reconciliation · 0 flagged/)).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/Simulation returned/)).toBeVisible();
+  await page.getByText("How this sandbox works").click();
+  page.once("dialog", (d) => d.accept());
+  await click("Reset exercise");
+  await expect(page.getByText(/No open campaigns yet/)).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/link is unavailable/)).toBeVisible();
+  await guest.close();
+});

@@ -139,3 +139,41 @@ def test_photo():
         client.get("/v1/campaigns", headers=u["donor"]).json()[0]["photo_alt"]
         == "Fictional cat"
     )
+
+
+def test_return_and_worker():
+    from apps.api.main import connect
+    from apps.api.worker import tick
+
+    u = room()
+    cid = publish(u, 500)
+    a, b = [start(u, cid, 400).json()["id"] for _ in range(2)]
+    assert confirm(u, a)["status"] == "confirmed"
+    assert confirm(u, b)["status"] == "review"
+
+    def resolve(who, iid):
+        return client.post(
+            "/v1/review/returns/" + iid, headers=who, json={"reason": "Late event"}
+        )
+
+    assert resolve(u["shelter"], b).status_code == 403
+    assert resolve(room()["reviewer"], b).status_code == 404
+    assert resolve(u["reviewer"], a).status_code == 404
+    assert resolve(u["reviewer"], b).is_success
+    assert resolve(u["reviewer"], b).status_code == 404
+    assert confirm(u, b)["returned_at"]
+    assert (
+        client.post("/v1/review/reconciliation/run", headers=u["reviewer"]).json() == []
+    )
+    with connect() as conn:
+        while tick(conn):
+            pass
+        assert tick(conn) == 0
+        assert conn.execute("select count(*) n from daily_checks").fetchone()["n"] >= 1
+    history = client.get("/v1/review/audit", headers=u["reviewer"]).json()
+    assert sorted(x["action"] for x in history if x["id"] == b) == [
+        "returned",
+        "review",
+    ]
+    assert client.get("/v1/review/audit", headers=u["donor"]).status_code == 403
+    assert not client.get("/v1/review/audit", headers=room()["reviewer"]).json()
