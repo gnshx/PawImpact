@@ -1,11 +1,14 @@
-// Run from apps/web with isolated staging up. All browser inputs are synthetic.
+// Run from apps/web against the hosted sandbox with synthetic inputs only.
 import { chromium } from "playwright";
 import { execFileSync } from "node:child_process";
 const browser = await chromium.launch({ executablePath: process.env.CHROME });
 const size = { width: 1440, height: 900 };
 const context = await browser.newContext({
   viewport: size,
-  recordVideo: { dir: "../../artifacts/media", size },
+  recordVideo: {
+    dir: process.env.PAW_VIDEO_TMP || "../../artifacts/media",
+    size,
+  },
 });
 const page = await context.newPage();
 const video = page.video();
@@ -34,14 +37,14 @@ async function say(text, ms = 4300) {
       "position:fixed;bottom:14px;left:50%;transform:translateX(-50%);max-width:90%;width:max-content;background:#132e25;color:white;font:500 23px/1.45 system-ui;padding:13px 25px;border-radius:10px;text-align:center;z-index:10000;pointer-events:none";
     document.body.appendChild(caption);
   }, text);
-  await wait(ms);
+  await wait(ms * 0.72);
   await page.locator("#subtitle").evaluate((el) => el.remove());
 }
 async function type(label, value) {
   await page.getByLabel(label).pressSequentially(value, { delay: 43 });
 }
 try {
-  await page.goto("http://127.0.0.1:3211/");
+  await page.goto("https://pawimpact-brown.vercel.app/");
   await button("Start a fundraiser").waitFor();
   await page.waitForFunction(
     () => !document.querySelector("fieldset").disabled,
@@ -74,6 +77,17 @@ try {
   );
   await click("Record decision");
   await click("Sponsor");
+  const lab = page.getByText("Fundraising intelligence lab");
+  await lab.click();
+  await button("Compare five policies").click();
+  const result = page.getByText("A3 · Most completions");
+  await result.waitFor();
+  await result.evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await say(
+    "Compare five policies on the same synthetic arrivals. Checkout stays in arrival order.",
+    6500,
+  );
+  await lab.click();
   await click("Preview match");
   await shot("matching", true);
   await say("A simulated RM 50 fund matches each gift up to RM 10.");
@@ -123,16 +137,13 @@ try {
   await say("The simulated sponsor balance returns to RM 50.");
   await click("Discover");
   await page.evaluate(() => window.scrollTo(0, 0));
+  await say("100 synthetic RM 50 batches · Mean completed milestones", 5300);
   await say(
-    "100 synthetic RM 50 trials  ·  Mean cases receiving at least RM 1 out of 50 requests",
-    5300,
-  );
-  await say(
-    "Arrival order 6.21  ·  Max-min 48.39  ·  Wider coverage meant smaller awards.",
+    "Arrival order 6.65 · Completion optimizer 24.20 with full batch knowledge.",
     5700,
   );
   await say(
-    "6,000 local sorts used about 0.05 CPU seconds. The RM 50 monthly hosting ceiling is hypothetical.",
+    "Across 14 days the result reversed. Daily caps stalled the optimizer at 3.67 vs 7.79.",
     6000,
   );
   await say(

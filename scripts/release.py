@@ -9,14 +9,15 @@ from pathlib import Path
 
 import nbformat
 
-book = nbformat.read("ml/allocation.ipynb", as_version=4)
-nbformat.validate(book)
-for cell in book.cells:
-    assert not cell.get("outputs") and not cell.get("attachments")
-    assert not re.search(
-        r"(?i)bearer |api[_-]?key|password|/home/|access_token", cell.source
-    )
-    assert "artifacts/" not in cell.source
+for notebook in ("ml/allocation.ipynb", "ml/milestones.ipynb"):
+    book = nbformat.read(notebook, as_version=4)
+    nbformat.validate(book)
+    for cell in book.cells:
+        assert not cell.get("outputs") and not cell.get("attachments")
+        assert not re.search(
+            r"(?i)bearer |api[_-]?key|password|/home/|access_token", cell.source
+        )
+        assert "artifacts/" not in cell.source
 words = len(Path("docs/writeup.md").read_text().split())
 assert 0 < words <= 1500
 print("Writeup words", words)

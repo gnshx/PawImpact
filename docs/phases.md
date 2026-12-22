@@ -61,3 +61,17 @@ The gallery and video now show the d771f22 staged application. This supersedes t
 After shutdown of the staging API and worker, the isolated restore drill matched the source. Dump SHA256 8aaa8307af87f63f118ce835cd68251df3048213bf4b6a919d630ea2486abec5. The accumulated staging database contained 214 cases, 51 intents, 173 journal lines netting to zero, eight refunds, one reviewed return, one image and two revoked shares. The late event remained in historical discrepancies and there were zero open issues. Asynchronous history can lag the final event when shutdown precedes the next tick. The database retains the original outbox.
 
 Public release gates remain open. Use the local walkthrough for evaluation only.
+
+## Hosted release candidate · 22 December 2026
+
+This supersedes the local walkthrough above. The [public sandbox](https://pawimpact-brown.vercel.app) runs application commit c5c75d9. Production promotion was manual. CI builds the hosted bundle without credentials. See [operations and scope](public-demo.md).
+
+* Phase 15 uses a separate Neon schema, scoped exercise and guest tokens, database rate limits and scheduled maintenance. Manual maintenance checks passed. Scheduled execution still needs observation. The creator controls every simulated role.
+* Phase 16 exposes five plans under Sponsor. Compare the [batch study](milestones.md) with the [rolling study](longitudinal.json). The best completion policy changed when daily limits and partial progress mattered.
+* Phases 17 and 18 add cited field-based drafting, optional browser translation, budget guidance, downloadable reports, tab-local follows and shareable challenge pages. No external retrieval model, identity verification, recurring collection or partner sponsorship is enabled.
+* Phase 19 uses automated browsers only. No physical phone, human feedback, user adoption or financial impact has been measured.
+* Phase 20 includes Apache-2.0 for original code, a 1,154-word writeup, two checked notebooks, five new screenshots and a 102.04-second hosted walkthrough. The local H.264 file at artifacts/media/PawImpact.mp4 decoded fully. SHA256 51756485ab3cd6a8daf5ea80be71d7a6356669246b3fcd4bae1e14833b2456a7. The project usage snapshot is in [the writeup](writeup.md). A complete bill and external submission verification remain outstanding. No Kaggle publication was made.
+
+All 37 backend tests passed. Hosted anonymous report access returned HTTP 401. The site returned HSTS, frame denial, no-referrer and nosniff headers. The content security policy still allows inline scripts and styles. These checks cover specific controls only.
+
+All eight hosted Playwright tests passed in 2.6 minutes. The 360, 768 and 1440 pixel journeys took 21.0, 22.5 and 20.9 seconds. Separate browser contexts verified itemization, guest receipt privacy, a confirmed match, the shelter total, community progress and revocation in 30.4 seconds. Keyboard and axe checks covered four mobile role entry screens. A separate expanded 360 pixel run passed in 21.5 seconds including draft preparation, follow controls and ledger reporting. These are automated wall times only.

@@ -16,6 +16,11 @@ for (const width of [360, 768, 1440]) {
     await page.getByLabel("Animal name").fill("Poppy");
     await page.getByLabel("Care plan").fill("Recovery meals");
     await page.getByLabel("Private estimate").fill("Fictional meal estimate");
+    if (width === 360) {
+      await page.getByText("Shelter Copilot · draft from facts").click();
+      await click("Prepare draft");
+      await expect(page.getByText(/for Poppy\. Recovery meals/)).toBeVisible();
+    }
     await click("Save draft");
     await click("Submit for review");
     await click("Review");
@@ -28,6 +33,10 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByText("RM 50.00 available")).toBeVisible();
     await click("Discover");
     await click("View care plan");
+    if (width === 360) {
+      await click("Follow in this tab");
+      await click("Unfollow");
+    }
     await click("Review contribution");
     await expect(page.getByText(/Estimated match RM 10/)).toBeVisible();
     await click("Confirm simulation");
@@ -37,6 +46,11 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByText("RM 40.00 available")).toBeVisible();
     await click("Shelter");
     await expect(page.getByText(/RM 30.00 confirmed/)).toBeVisible();
+    if (width === 360) {
+      await page.getByText("Weekly progress and attention report").click();
+      await click("Generate report");
+      await expect(page.getByText("RM 30.00 net funding")).toBeVisible();
+    }
     await page.reload();
     await click("Simulate full refund");
     await expect(page.getByText(/Simulation refunded/)).toBeVisible();

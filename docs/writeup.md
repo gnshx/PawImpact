@@ -2,7 +2,7 @@
 
 A shelter needs RM100 for recovery meals. A supporter wants to give RM20. A sponsor has RM50 to match contributions, capped at RM10 per gift. What can the shelter count on if the confirmation arrives twice, the sponsor runs out, or the gift is refunded?
 
-PawImpact is an independent prototype for answering those questions. The case above is synthetic. The project has no live PetFinder.my integration, sponsor contracts or payment processing.
+[PawImpact](https://pawimpact-brown.vercel.app) is an independent hosted sandbox for answering those questions. The case above is synthetic. The project has no live PetFinder.my integration, sponsor contracts or payment processing.
 
 ## From care plan to receipt
 
@@ -10,7 +10,7 @@ A shelter sets a beneficiary, care plan, funding goal and deadline, with an opti
 
 At checkout the donor sees a tentative match. The simulator confirms the direct contribution, then calculates the match using the current sponsor balance, remaining goal, contribution size and cap. One fund per exercise supports category restrictions, expiry, rates of 25%, 50% or 100% and per-case caps. With the example above, the shelter sees RM30 confirmed and RM70 remaining. The sponsor has RM40 left. Replaying the confirmation adds nothing. A full simulated refund restores RM50 to the fund.
 
-All accounting is in integer MYR sen. Each posted amount has an offsetting entry. A reversal leaves the original in place. A confirmation after the campaign fills goes to review without redirecting the contribution. Reviewers can record a simulated return with a reason. An in-process worker collects activity and runs a daily reconciliation while the API is online. No beneficiary is paid. A real pilot would require an approved processor, verified beneficiary account, explicit restrictions and refund terms, and reconciliation against actual settlement records. PawImpact would track the restricted amount due to the shelter and show disbursement only after receiving evidence of a payout.
+All accounting is in integer MYR sen. Each posted amount has an offsetting entry. A reversal leaves the original in place. A confirmation after the campaign fills goes to review without redirecting the contribution. Reviewers can record a simulated return with a reason. The hosted deployment schedules daily reconciliation. Local staging uses a worker. No beneficiary is paid. A real pilot would require an approved processor, verified beneficiary account, explicit restrictions and refund terms, and reconciliation against actual settlement records. PawImpact would track the restricted amount due to the shelter and show disbursement only after receiving evidence of a payout.
 
 ## What the evidence supports
 
@@ -18,15 +18,25 @@ We inspected the two optional training tables, containing 14,993 adoption profil
 
 In a separate private Tesla T4 study, we trained six networks using grouped splits. Held-out adoption-speed log loss fell from 1.4552 for the constant baseline to 1.3773 for the selected profile network across 2,101 records. The photo popularity model’s RMSE improvement was inconclusive. These proxies stay out of funding and ranking decisions.
 
-The local sandbox ranks eligible cases by explicit species preference (50%), remaining goal fraction (40%) and review recency (10%). Across 100 held-out synthetic queries, all 500 top-five slots matched the preferred species. This illustrates a risk of the rule. No top five contained both species. In a separate 100-query simulation, an optional diversity rule showed both species in every top five, reducing preference alignment from 100% to 80%. Only consented human judgments could establish whether users find this helpful.
+The sandbox ranks eligible cases by explicit species preference (50%), remaining goal fraction (40%) and review recency (10%). Across 100 held-out synthetic queries, all 500 top-five slots matched the preferred species. This illustrates a risk of the rule. No top five contained both species. In a separate 100-query simulation, an optional diversity rule showed both species in every top five, reducing preference alignment from 100% to 80%. Only consented human judgments could establish whether users find this helpful.
 
 We also compared two sponsor strategies on the same demand. Arrival order matches each gift immediately. Batch max-min allocation raises awards together until a cap or the budget binds. We checked the optimizer against exhaustive enumeration on 640 small cases. We then ran 300 paired trials at three budget levels with 50 distinct requests per trial, using independent uniform gift amounts and gaps and a RM10 cap.
 
 At RM50 both policies spent the full budget. Average campaigns receiving at least RM1 increased from 6.21 to 48.39 under max-min allocation. The paired difference was 42.18 campaigns with a 95% bootstrap interval of 41.88 to 42.46 under the simulation. Mean award size fell from about RM7.90 to RM1. The threshold equals the budget divided by the number of requests, making coverage sensitive to small changes. At zero and ample budgets there was no coverage difference. Batching also requires knowing later requests. We kept arrival order for immediate settlement and exposed max-min as a sponsor preview.
 
+## Which needs get fully funded?
+
+A small award can spread support widely while leaving a care item short. In Sponsor, the interactive lab compares five plans on the same simulated requests. Sponsors can vary the budget, case count, costs, priorities, grant limits and arrival rate. No preview spends funds.
+
+In [100 paired synthetic batches](https://github.com/gnshx/PawImpact/blob/main/ml/milestones.ipynb) of 50 requests with RM50, mean fully funded items were 6.65 for arrival order, 16.46 for constrained max-min, 24.20 for maximum completions, 23.47 for maximum completed priority weight and 7.37 for an adaptive reserve. Maximizing completions spent 93.84% of the budget and favored cheaper items. Maximizing weight achieved the highest mean completed weight, 74.55. Both require seeing the batch in advance.
+
+The result reversed in a [14-day simulation](https://github.com/gnshx/PawImpact/blob/main/docs/longitudinal.json) with 36 cases, uncertain arrivals, changing costs and deadlines. Across 100 runs with one RM30 daily pool, arrival order closed 7.79 gaps on average versus 3.67 for maximum completions. The latter could never advance an item above the RM10 daily case cap because it rejects partial awards. Constrained max-min left 4.36 cases untouched versus 13.22 for arrival order. A second scenario split the budget across two sponsors with overlapping eligibility. These studies measure financial coverage only. A shelter should check whether partial progress is useful before choosing a policy.
+
 ## Reliability and costs
 
 During a local staging test, 80 browse requests and 20 two-step contribution journeys completed successfully. The 95th percentiles were 77 ms and 211 ms respectively. Concurrent confirmations and refunds, sponsor exhaustion, expired intents, evidence isolation and a deliberate accounting discrepancy are covered by tests. These are local checks with synthetic identities.
+
+At 14:26 UTC on December 22, 2026, Vercel reported 682 CDN requests, 403 function invocations, 16.97 active CPU seconds and 0.00499 GB of data transfer for this project over the previous 30 days. These meters were within included allowances. Neon billing and a complete invoice were unavailable. Browser validation used bots only. One operator controls all four roles in a synthetic exercise, which expires after 24 hours.
 
 At 1,000 monthly users, three sessions per user and two lists per session imply 6,000 ranking calls. Sorting 25 cases per call consumed about 0.05 local CPU seconds in aggregate, excluding networking, databases and application overhead. There is no paid inference service.
 
