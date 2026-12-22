@@ -2,6 +2,8 @@
 ![PawImpact sandbox home](docs/gallery/cover.png)
 
 [Results](docs/research.md) · [Notebook](ml/allocation.ipynb) · [Staging and recovery](docs/operations.md) · [Release status](docs/phases.md)
+[GPU training results](docs/gpu-study.md) · [Reproducible CUDA notebook](ml/gpu-study.ipynb)
+
 
 Independent animal welfare fundraising sandbox. Synthetic cases only. No partner integration, disbursements or live payments.
 

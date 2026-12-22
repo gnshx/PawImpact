@@ -1,0 +1,213 @@
+{
+  "adoption": {
+    "best_network": "profile",
+    "difference_ci": [
+      -0.10107532052344101,
+      -0.05565427283471113
+    ],
+    "groups": [
+      3898,
+      836,
+      836
+    ],
+    "missing_images": 341,
+    "models": {
+      "constant": {
+        "test": {
+          "accuracy": 0.3184198000951928,
+          "log_loss": 1.455212158909788,
+          "ordinal_mae": 1.4174202760590195,
+          "qwk": 0.0
+        },
+        "validation": 1.4797320186109268
+      },
+      "fusion": {
+        "best_epoch": 2,
+        "features": 2964,
+        "seconds": 0.259,
+        "sha256": "1b0fb03ac3ee982d3fee68054832410d206a9eff2139129667587c7230b69114",
+        "test": {
+          "accuracy": 0.35030937648738697,
+          "log_loss": 1.4063103199005127,
+          "ordinal_mae": 1.1047120418848169,
+          "qwk": 0.20393433458978505
+        },
+        "validation": 1.467167615890503
+      },
+      "profile": {
+        "best_epoch": 7,
+        "features": 681,
+        "seconds": 0.399,
+        "sha256": "9b438ad693852cb0843374495c9827f509b5db976fc429a919bfdf32948e6f83",
+        "test": {
+          "accuracy": 0.3569728700618753,
+          "log_loss": 1.3772746324539185,
+          "ordinal_mae": 1.0475963826749166,
+          "qwk": 0.26382001533899435
+        },
+        "validation": 1.3932852745056152
+      }
+    },
+    "selected": "profile",
+    "sizes": [
+      10308,
+      2584,
+      2101
+    ],
+    "slices": {
+      "missing": {
+        "n": 45,
+        "primary": 1.0284099578857422
+      },
+      "present": {
+        "n": 2056,
+        "primary": 1.384910225868225
+      }
+    },
+    "split_digest": "75d16b39a6d52c526188e48d42fafb472643de231def8134ebc81e0fb908d5af"
+  },
+  "attention": {
+    "best_network": "flags",
+    "difference_ci": [
+      -0.11058695918134172,
+      0.07471140440024726
+    ],
+    "groups": [
+      6927,
+      1484,
+      1485
+    ],
+    "missing_images": 0,
+    "models": {
+      "constant": {
+        "test": {
+          "mae": 15.188077387024329,
+          "rmse": 20.343438120614437,
+          "spearman": null
+        },
+        "validation": 20.59950578956249
+      },
+      "flags": {
+        "best_epoch": 23,
+        "features": 12,
+        "seconds": 6.908,
+        "sha256": "e7963334fb26380a601d26b0d84db826ea675d6e95df37fccc20e46f5254b600",
+        "test": {
+          "mae": 15.029638343030639,
+          "rmse": 20.324069225914243,
+          "spearman": 0.05936956328516954
+        },
+        "validation": 20.54896950250009
+      },
+      "fusion": {
+        "best_epoch": 10,
+        "features": 247,
+        "seconds": 0.338,
+        "sha256": "96cd87f72909c0c411807f0eed65e012122e13933be6509f89a159201572abb3",
+        "test": {
+          "mae": 15.487714300245488,
+          "rmse": 20.741830729322338,
+          "spearman": -0.0012759924706325606
+        },
+        "validation": 20.69557856334753
+      }
+    },
+    "selected": "flags",
+    "sizes": [
+      6940,
+      1486,
+      1486
+    ],
+    "slices": {
+      "present": {
+        "n": 1486,
+        "primary": 20.324069225914243
+      }
+    },
+    "split_digest": "a63515fc33133b6c60a89b3e94d6ead6ad1707c6f13d532b413b547dc60ebf02"
+  },
+  "backend": "gpu",
+  "hardware": [
+    "Tesla T4"
+  ],
+  "hashes": {
+    "adoption": "589f0edc5cac690b64e123528025f7a5a571ffa096f620260187917b1c7c6e2b",
+    "attention": "e4abd43ce55f42388d3bcb9cfcb97168c6a3387aa8dd694da1d3bf1bfac65d0c"
+  },
+  "report_sha256": "62d28051f87306fbd4ac83f11be5601a2c35cbbea3a672a2c43753b6bec30cc4",
+  "seed": 20261221,
+  "species": {
+    "best_network": "fusion",
+    "difference_ci": [
+      -0.3755816340712483,
+      -0.2727700671662899
+    ],
+    "groups": [
+      3898,
+      836,
+      836
+    ],
+    "missing_images": 341,
+    "models": {
+      "constant": {
+        "test": {
+          "accuracy": 0.49500237981913375,
+          "cat_ap": 0.5049976201808662,
+          "dog_ap": 0.49500237981913375,
+          "log_loss": 0.6967761183030954
+        },
+        "validation": 0.680996306587018
+      },
+      "fusion": {
+        "best_epoch": 5,
+        "features": 2283,
+        "seconds": 0.312,
+        "sha256": "12faea5c7e4b7272e280c923cc0d0d43b8c987c1b8f125ca390402587f9ba59a",
+        "test": {
+          "accuracy": 0.8396001903855307,
+          "cat_ap": 0.9304851414536555,
+          "dog_ap": 0.9223826480015489,
+          "log_loss": 0.37334543466567993
+        },
+        "validation": 0.3183212876319885
+      },
+      "text": {
+        "best_epoch": 4,
+        "features": 2048,
+        "seconds": 0.302,
+        "sha256": "23486a17ec654ed117eb1de141b15a0c19d8bb98e33946b6606cda8aff4f95f6",
+        "test": {
+          "accuracy": 0.8453117563065207,
+          "cat_ap": 0.9313002623596647,
+          "dog_ap": 0.9195747225609782,
+          "log_loss": 0.36006245017051697
+        },
+        "validation": 0.32660794258117676
+      }
+    },
+    "selected": "fusion",
+    "sizes": [
+      10308,
+      2584,
+      2101
+    ],
+    "slices": {
+      "missing": {
+        "n": 45,
+        "primary": 0.2250606268644333
+      },
+      "present": {
+        "n": 2056,
+        "primary": 0.37659093737602234
+      }
+    },
+    "split_digest": "75d16b39a6d52c526188e48d42fafb472643de231def8134ebc81e0fb908d5af"
+  },
+  "versions": {
+    "cuda": "13.0",
+    "numpy": "2.1.3",
+    "python": "3.13.16",
+    "sklearn": "1.6.1",
+    "torch": "2.11.0+cu130"
+  }
+}
