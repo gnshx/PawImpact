@@ -1,0 +1,16 @@
+{
+  "id": "nukaladevisaiganesh/pawimpact-gpu-models",
+  "title": "PawImpact GPU Models",
+  "code_file": "train.py",
+  "language": "python",
+  "kernel_type": "script",
+  "is_private": true,
+  "enable_gpu": true,
+  "enable_tpu": false,
+  "enable_internet": false,
+  "competition_sources": [
+    "petfinder-ai-fur-good"
+  ],
+  "dataset_sources": [],
+  "kernel_sources": []
+}

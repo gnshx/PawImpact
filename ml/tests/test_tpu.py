@@ -165,3 +165,42 @@ def test_collection_cancel(monkeypatch, state):
     )
     with pytest.raises(RuntimeError, match=state):
         collect.wait_for("fake-test", 0)
+
+
+def test_gpu_bundle_and_no_cpu_fallback(monkeypatch):
+    import json
+    import sys
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(sys, "argv", ["scripts/tpu_bundle.py", "--gpu"])
+    runpy.run_path("scripts/tpu_bundle.py")
+    folder = Path("artifacts/gpu/job")
+    metadata = json.loads((folder / "kernel-metadata.json").read_text())
+    assert metadata["enable_gpu"] and not metadata["enable_tpu"]
+    assert metadata["is_private"] and not metadata["enable_internet"]
+    code = runpy.run_path(str(folder / "train.py"))
+    monkeypatch.setitem(
+        sys.modules,
+        "torch",
+        SimpleNamespace(cuda=SimpleNamespace(is_available=lambda: False)),
+    )
+    with pytest.raises(RuntimeError, match="GPU required"):
+        code["hardware"]()
+
+
+def test_launch_does_not_duplicate(monkeypatch):
+    import sys
+
+    monkeypatch.setattr(sys, "argv", ["scripts/tpu_bundle.py", "--gpu"])
+    runpy.run_path("scripts/tpu_bundle.py")
+    from subprocess import CompletedProcess
+
+    from scripts import launch_gpu
+
+    def status(*args, **kwargs):
+        assert args[0][2] == "status"
+        return CompletedProcess(args[0], 0, "KernelWorkerStatus.RUNNING", "")
+
+    monkeypatch.setattr(launch_gpu.subprocess, "run", status)
+    monkeypatch.setattr(launch_gpu, "JOB", Path("artifacts/gpu/job"))
+    assert launch_gpu.submit()

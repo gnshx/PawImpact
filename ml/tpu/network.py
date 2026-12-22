@@ -78,3 +78,12 @@ def fit(x, y, fold, classes):
         if epoch - epoch_best >= 5:
             break
     return chosen, epoch_best, round(time.perf_counter() - start, 3)
+
+
+def hardware():
+    assert jax.default_backend() == "tpu" and jax.process_count() == 1
+    return (
+        [str(device) for device in jax.local_devices()],
+        "tpu",
+        {"jax": jax.__version__},
+    )

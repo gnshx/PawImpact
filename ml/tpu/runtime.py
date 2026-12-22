@@ -60,13 +60,14 @@ def load_weights(path, expected, features, classes):
     return data
 
 
-def validate(directory, pin=None):
+def validate(directory, pin=None, backend="tpu"):
     report = directory / "report.json"
     if pin:
         verify(digest(report) == pin, "Report hash mismatch")
     r = json.loads(report.read_text())
     verify(
-        r["backend"] == "tpu"
+        backend in {"tpu", "gpu"}
+        and r["backend"] == backend
         and len(r["hardware"]) > 0
         and r["hashes"] == HASHES
         and r["seed"] == SEED,
@@ -187,8 +188,9 @@ def main():
     p.add_argument("--task", choices=SHAPES)
     p.add_argument("--input", type=Path)
     p.add_argument("--image", type=Path)
+    p.add_argument("--gpu", action="store_true")
     args = p.parse_args()
-    report = validate(args.directory, args.pin)
+    report = validate(args.directory, args.pin, "gpu" if args.gpu else "tpu")
     if args.task:
         verify(args.pin and args.input, "Pass --pin and --input")
         print(

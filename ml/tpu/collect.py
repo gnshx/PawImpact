@@ -53,7 +53,7 @@ def wait_for(job, minutes):
         if state in {"ERROR", "FAILED"}:
             raise RuntimeError("Training terminated. Inspect private logs.")
         if time.monotonic() >= stop:
-            raise TimeoutError("No completed TPU run yet")
+            raise TimeoutError("No completed accelerator run yet")
         time.sleep(60)
 
 
@@ -61,12 +61,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("version", type=int)
     parser.add_argument("--wait-minutes", type=int, default=0)
+    parser.add_argument("--gpu", action="store_true")
     args = parser.parse_args()
+    backend = "gpu" if args.gpu else "tpu"
     os.umask(0o077)
-    source = Path("ml/tpu/kernel-metadata.json")
+    source = Path("ml/tpu") / (
+        "gpu-metadata.json" if args.gpu else "kernel-metadata.json"
+    )
     kernel = json.loads(source.read_text())["id"]
     job = f"{kernel}/{args.version}"
-    root = Path("artifacts/tpu")
+    root = Path("artifacts") / backend
     root.mkdir(parents=True, exist_ok=True)
     target = root / f"v{args.version}"
     if not target.exists():
@@ -81,9 +85,9 @@ def main():
                 "--file-pattern",
                 r"^(report\.json|(adoption|species|attention)-(text|flags|profile|fusion)\.npz)$",
             )
-            validate(folder)
+            validate(folder, backend=backend)
             folder.rename(target)
-    report = validate(target)
+    report = validate(target, backend=backend)
     print("Verified", job, "digest", digest(target / "report.json"))
     for name in ["adoption", "attention", "species"]:
         record = report[name]

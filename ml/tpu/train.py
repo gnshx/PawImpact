@@ -5,7 +5,6 @@ import json
 import platform
 from pathlib import Path
 
-import jax
 import numpy as np
 import sklearn
 
@@ -22,7 +21,7 @@ from ml.tpu.features import (
     words,
 )
 from ml.tpu.inference import predict
-from ml.tpu.network import fit
+from ml.tpu.network import fit, hardware
 
 
 def run_task(task, y, classes, variants, fold, groups, pixels):
@@ -129,15 +128,15 @@ def folder_for(base, example):
 
 
 def main():
-    print("Devices", jax.devices(), flush=True)
-    assert jax.default_backend() == "tpu" and jax.process_count() == 1
+    devices, backend, versions = hardware()
+    print("Devices", devices, flush=True)
     report = {
-        "hardware": [str(device) for device in jax.local_devices()],
-        "backend": jax.default_backend(),
+        "hardware": devices,
+        "backend": backend,
         "seed": SEED,
         "versions": {
             "python": platform.python_version(),
-            "jax": jax.__version__,
+            **versions,
             "numpy": np.__version__,
             "sklearn": sklearn.__version__,
         },

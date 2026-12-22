@@ -8,11 +8,19 @@ from pathlib import Path
 
 import nbformat as nb
 
+gpu = "--gpu" in sys.argv
+accelerator = "gpu" if gpu else "tpu"
 source = Path("ml/tpu")
-target = Path("artifacts/tpu/job")
+target = Path("artifacts") / accelerator / "job"
 target.mkdir(parents=True, exist_ok=True)
 parts = []
-for name in ("features", "inference", "evaluation", "network", "train"):
+for name in (
+    "features",
+    "inference",
+    "evaluation",
+    "gpu_network" if gpu else "network",
+    "train",
+):
     content = (source / f"{name}.py").read_text()
     parts.append(
         re.sub(
@@ -25,8 +33,15 @@ for name in ("features", "inference", "evaluation", "network", "train"):
 code = "\n\n".join(parts)
 compile(code, "train.py", "exec")
 assert "from ml." not in code
-meta = json.loads((source / "kernel-metadata.json").read_text())
-assert meta["is_private"] and meta["enable_tpu"] and not meta["enable_internet"]
+meta = json.loads(
+    (source / ("gpu-metadata.json" if gpu else "kernel-metadata.json")).read_text()
+)
+assert (
+    meta["is_private"]
+    and meta["enable_" + accelerator]
+    and not meta["enable_gpu" if not gpu else "enable_tpu"]
+    and not meta["enable_internet"]
+)
 (target / "train.py").write_text(code)
 (target / "kernel-metadata.json").write_text(json.dumps(meta))
 assert sorted(p.name for p in target.iterdir()) == ["kernel-metadata.json", "train.py"]
@@ -38,7 +53,7 @@ titles = [
     "Features and data boundaries",
     "Portable NumPy inference",
     "Held-out metrics and paired group bootstrap",
-    "Synchronous TPU network",
+    "CUDA network" if gpu else "Synchronous TPU network",
     "Train, select, evaluate and export",
 ]
 book = nb.v4.new_notebook(
@@ -65,6 +80,10 @@ Script SHA256 `"""
         + "`"
     )
 )
+if gpu:
+    book.cells[0].source = (
+        book.cells[0].source.replace("TPU v5e-8", "GPU T4").replace("TPU", "GPU")
+    )
 for title, part in zip(titles, parts, strict=True):
     book.cells.extend(
         [nb.v4.new_markdown_cell("## " + title), nb.v4.new_code_cell(part.strip())]
@@ -83,7 +102,7 @@ for i, cell in enumerate(book.cells):
     if cell.cell_type == "code":
         compile(cell.source, f"cell-{i}", "exec")
 nb.validate(book)
-path = Path("ml/tpu-study.ipynb")
+path = Path(f"ml/{accelerator}-study.ipynb")
 if "--build" in sys.argv:
     nb.write(book, path)
 assert nb.read(path, as_version=4) == book, "Run python scripts/tpu_bundle.py --build"
