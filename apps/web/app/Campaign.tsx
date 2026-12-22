@@ -163,7 +163,7 @@ export function LinkPanel({ id, revoke }: { id: string; revoke: () => void }) {
       </label>
       <p>
         Anyone with this link can simulate a contribution until expiry or
-        revocation. Local links work on this computer only.
+        revocation. Share this link only with intended testers.
       </p>
       <details>
         <summary>Embed campaign widget</summary>

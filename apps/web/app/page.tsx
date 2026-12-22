@@ -138,7 +138,7 @@ export default function Page() {
   const [guest, setGuest] = useState(""),
     [sort, setSort] = useState("recommended"),
     [filter, setFilter] = useState("All");
-  const checkoutKey = "checkout" + guest;
+  const checkoutKey = "checkout-v2" + guest;
   const [keys, setKeys] = useState<Keys>(),
     [role, setRole] = useState<Role>("donor"),
     [editing, setEditing] = useState<Case>(),
@@ -189,26 +189,35 @@ export default function Page() {
     }
   }
   async function load(k: Keys, r: Role, p = pref, m = mixed) {
-    setItems(await api("dashboard", k[r]));
-    if (r === "reviewer") {
-      setIssues(await api("review/reconciliation/run", k[r], {}));
-      setAudit(await api("review/audit", k[r]));
-    }
-    if (r === "sponsor") setFund(await api("sponsor/funds", k[r]));
-    else if (r !== "donor") setRows(await api("work", k[r]));
-    else if (guest) select(await api("campaigns/" + selected!.id, k.donor));
-    else {
-      const all: Case[] = [];
-      for (;;) {
-        const page = await api(
-          "campaigns?preference=" + p + "&mixed=" + m + "&offset=" + all.length,
-          k.donor,
-        );
-        all.push(...page);
-        if (page.length < 50) break;
-      }
-      setRows(all);
-    }
+    await Promise.all([
+      api("dashboard", k[r]).then(setItems),
+      r === "reviewer"
+        ? api("review/reconciliation/run", k[r], {}).then(setIssues)
+        : null,
+      r === "reviewer" ? api("review/audit", k[r]).then(setAudit) : null,
+      (async () => {
+        if (r === "sponsor") setFund(await api("sponsor/funds", k[r]));
+        else if (r !== "donor") setRows(await api("work", k[r]));
+        else if (guest) select(await api("campaigns/" + selected!.id, k.donor));
+        else {
+          const all: Case[] = [];
+          for (;;) {
+            const page = await api(
+              "campaigns?preference=" +
+                p +
+                "&mixed=" +
+                m +
+                "&offset=" +
+                all.length,
+              k.donor,
+            );
+            all.push(...page);
+            if (page.length < 50) break;
+          }
+          setRows(all);
+        }
+      })(),
+    ]);
   }
   async function reopen(id: string, campaign: string, k: Keys, key: string) {
     const row = await api("campaigns/" + campaign, k.donor);
@@ -239,18 +248,18 @@ export default function Page() {
         setItems(await api("dashboard", k.donor));
         select(detail);
       } else {
-        const saved = sessionStorage.getItem("demo");
+        const saved = sessionStorage.getItem("demo-v2");
         k = saved
           ? JSON.parse(saved)
           : await (creating ??= api("demo", undefined, {}));
-        sessionStorage.setItem("demo", JSON.stringify(k));
+        sessionStorage.setItem("demo-v2", JSON.stringify(k));
         await load(k, "donor");
       }
       setKeys(k);
-      const pending = sessionStorage.getItem("checkout" + link);
+      const pending = sessionStorage.getItem("checkout-v2" + link);
       if (pending) {
         const c = JSON.parse(pending);
-        await reopen(c.id, c.campaign ?? c.row.id, k, "checkout" + link);
+        await reopen(c.id, c.campaign ?? c.row.id, k, "checkout-v2" + link);
       }
     });
     return () => window.removeEventListener("hashchange", reload);
@@ -472,8 +481,8 @@ export default function Page() {
             {!guest && error === "Open a new demo" && (
               <button
                 onClick={() => {
-                  sessionStorage.removeItem("demo");
-                  sessionStorage.removeItem("checkout");
+                  sessionStorage.removeItem("demo-v2");
+                  sessionStorage.removeItem("checkout-v2");
                   location.reload();
                 }}
               >
@@ -754,22 +763,16 @@ export default function Page() {
                       const form = e.currentTarget.form!;
                       if (!form.reportValidity()) return;
                       const f = new FormData(form);
-                      run(async () =>
-                        setEstimate({
-                          ...(await api(
-                            "sponsor/preview",
-                            keys!.sponsor,
-                            terms(f, sen),
-                          )),
-                          ...(standalone
+                      run(async () => {
+                        const body = terms(f, sen);
+                        const [example, batch] = await Promise.all([
+                          api("sponsor/preview", keys!.sponsor, body),
+                          standalone
                             ? { cases: 0, plans: [] }
-                            : await api(
-                                "sponsor/milestones",
-                                keys!.sponsor,
-                                terms(f, sen),
-                              )),
-                        }),
-                      );
+                            : api("sponsor/milestones", keys!.sponsor, body),
+                        ]);
+                        setEstimate({ ...example, ...batch });
+                      });
                     }}
                   >
                     Preview match
@@ -1302,8 +1305,8 @@ export default function Page() {
                   if (confirm("End this exercise and reset the sandbox?"))
                     run(async () => {
                       const fresh = await api("demo/reset", keys.shelter, {});
-                      sessionStorage.setItem("demo", JSON.stringify(fresh));
-                      sessionStorage.removeItem("checkout");
+                      sessionStorage.setItem("demo-v2", JSON.stringify(fresh));
+                      sessionStorage.removeItem("checkout-v2");
                       location.reload();
                     });
                 }}

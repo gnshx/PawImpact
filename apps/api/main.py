@@ -1,25 +1,37 @@
 import hashlib
+import os
 import secrets
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
-from fastapi import Depends, FastAPI, Header, HTTPException
+from fastapi import Depends, FastAPI, Header, HTTPException, Request
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from .database import connect
+from .database import connect, hosted
+from .hosting import throttle
 from .policy import LIMIT, diversify, rank
 
 app = FastAPI(title="PawImpact · synthetic sandbox")
 app.add_middleware(
-    TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
+    TrustedHostMiddleware,
+    allowed_hosts=[
+        "pawimpact-brown.vercel.app",
+        os.getenv("VERCEL_URL", "localhost"),
+        "localhost",
+        "127.0.0.1",
+    ]
+    if hosted()
+    else ["127.0.0.1", "localhost", "testserver"],
 )
 
 
-def db():
+def db(request: Request):
     with connect() as conn:
+        if hosted():
+            throttle(conn, request)
         yield conn
 
 

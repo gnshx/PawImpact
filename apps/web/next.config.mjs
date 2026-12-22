@@ -1,6 +1,7 @@
 const port = process.env.PAW_API_PORT ?? "8210";
 if (!/^\d{1,5}$/.test(port)) throw Error("Invalid local API port");
-export default process.env.NEXT_PUBLIC_BROWSER_DEMO === "1"
+export default process.env.NEXT_PUBLIC_BROWSER_DEMO === "1" ||
+process.env.PAW_EXPORT === "1"
   ? { output: "export", distDir: ".next-browser", devIndicators: false }
   : {
       devIndicators: false,

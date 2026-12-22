@@ -1,5 +1,5 @@
 # PawImpact
-[Public browser demo](https://pawimpact-brown.vercel.app) · [Hosting and widget guide](docs/public-demo.md)
+[Public Neon sandbox](https://pawimpact-brown.vercel.app) · [Hosting and widget guide](docs/public-demo.md)
 
 [Milestone optimizer](docs/milestones.md)
 ![PawImpact sandbox home](docs/gallery/cover.png)
@@ -13,7 +13,7 @@ Independent animal welfare fundraising sandbox. Synthetic cases only. No partner
 
 [Blueprint](docs/00-START-HERE.md) · [Decisions and delivery gates](docs/discovery.md)
 
-Use short topic branches and reviewed merges to main after bootstrap. MIT proposed for original code pending owner approval. No license granted for competition data or third-party assets.
+Use short topic branches and reviewed merges to main after bootstrap. Original source code is licensed under [Apache-2.0](LICENSE). This grant excludes third-party content, competition data, weights, blueprints and research datasets.
 
 ## Try the sandbox locally
 With Python 3.13, uv, Docker Compose, Node 24+ and OpenSSL available, run the following from the repository root.

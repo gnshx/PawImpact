@@ -1,6 +1,6 @@
 # Neon connection for the PawImpact API
 
-Only the Python API uses database credentials. The static Vercel walkthrough stores fictional cases in the current tab and never receives the database URL. Keep credentials in the local ignored environment file. Never add a public client prefix to the URLs.
+Only the Python API uses database credentials. The optional offline walkthrough stores fictional cases in the current tab. The hosted API uses a separate restricted role and schema described in [the runbook](public-demo.md). Keep credentials in the local ignored environment file. Never add a public client prefix to the URLs.
 
 The API defaults to local PostgreSQL. The database selector accepts only `local` and `neon`. The API test script forces local mode even in a linked checkout. Keep POSTGRES_PASSWORD for the Docker database. Neon mode uses DATABASE_URL and verifies the TLS certificate against the host system trust store. The migration runner prefers DATABASE_URL_UNPOOLED if available.
 

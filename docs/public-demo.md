@@ -1,20 +1,31 @@
-# Hosted sandbox and integration
+# Hosted sandbox and widget
 
-[Open the public exercises](https://pawimpact-brown.vercel.app). Use a fresh private tab. Enter a fictional estimate in Shelter, save and submit. Switch to Review for a decision. Activate a simulated matching fund in Sponsor, then use Discover to simulate, replay and reverse a contribution. Reset under How this sandbox works. Anyone with the tab can inspect or alter the exercise, including the estimate. Use no personal data. State is held in session storage, expires on next access after 24 hours and normally disappears when the tab closes. A duplicated tab may start with a copy.
+[Open the HTTPS application](https://pawimpact-brown.vercel.app). Use fictional content only. The active build serves a Next.js static export and a same-origin Python FastAPI function. PostgreSQL is hosted on Neon. The previous browser-only build remains available for isolated rehearsals through scripts/browser-build.sh. It lacks a shared database.
 
-The public site serves static files over HTTPS. It has no payment processor, API credentials, remote campaign database, user accounts, photo storage or access to the local database. Standard web requests still reach the host. This is a walkthrough, unsuitable for real data or secure role separation. The full PostgreSQL implementation runs separately on loopback. The URL alone cannot share an exercise across devices.
+Each new exercise grants the person operating it all four synthetic roles through random bearer tokens in tab storage. The API authenticates the active capability and checks the workspace and role on each action. This is a role simulator. Do not use it for human identity verification, partner operations, personal records or real funds. An independent donor should use a fresh browser and a donor link. This grants only a single case and the visitor's own receipt history. Anyone with the link can join until revocation or expiry. Use no private data even for simulated evidence.
 
-## Build and verify
+## Two-device rehearsal
 
-After npm ci in apps/web run `bash scripts/browser-build.sh` from root. Only artifacts/vercel contains the deployment bundle. Inspect its site directory and vercel.json before deploying. Keep Vercel credentials out of the upload. Use the CLI from this directory linked to the pawimpact project. Verify the alias in a fresh browser without a Vercel session. Run `PAW_PUBLIC_TEST=1 npx playwright test -g 'Synthetic rescue|Evidence and draft|Mobile keyboard|Public pilot'` from apps/web. Never treat automated runs as participant feedback. For a regression, promote the last verified deployment from Vercel and rerun checks.
+1. On the first device, open Shelter and create an itemized RM100 case with a fictional estimate. Submit it. Review the items and publish with a reason.
+2. In Sponsor choose a RM50 budget with a RM10 cap. Preview the plans, then activate. In Shelter create and copy a donor link.
+3. Open that link on another device. Confirm a simulated RM20 contribution. Expect RM10 in matching and RM30 total. Reload the receipt to verify persistence.
+4. On the first device reopen Shelter. Verify RM30 net and RM70 remaining. Revoke the link. Reload the second device and verify denial. No real donation is processed.
 
-## Embedded sandbox widget
+## Embedding
 
-The full local app supports sharing an approved campaign. Select Create donor link and Embed campaign widget. Only embed the resulting snippet on a trusted test page. Example with a placeholder for the revocable share identifier:
+Select Embed campaign widget to copy the share-specific snippet. In a trusted page, replace the placeholder with a revocable share UUID.
 
 ```html
-<script defer src="http://127.0.0.1:3210/pawimpact.js"></script>
+<script defer src="https://pawimpact-brown.vercel.app/pawimpact.js"></script>
 <pawimpact-campaign theme="dark" currency="MYR" campaign-id="REPLACE_WITH_SHARE_UUID"></pawimpact-campaign>
 ```
 
-The classic script runs with the embedding page's privileges. Use only a trusted host. A share is a bearer capability visible in the markup and network path. Public readers can see animal name, goal, progress, deadline, status and potential rate. They can open a separate scoped donor checkout. Neither evidence nor receipts are included. Do not log URLs. Light is the default theme. The component emits bubbling pawimpact events with detail.action set to view or checkout. These are local UI interactions, never settlement evidence. Nothing is sent to analytics by default. Refresh after revoking the share to verify that access has stopped. An already viewed snapshot cannot be recalled.
+The script executes on the embedding origin. Only load it from a trusted host. Anyone viewing the markup can read the share identifier. URLs may also appear in platform logs. Keep credentials out of analytics. The widget fetches animal name, goal, progress, deadline, status and potential sponsor rate. It opens checkout in a separate tab and does not receive evidence or receipt data. It emits local pawimpact events with detail.action set to view or checkout. These events are not settlement evidence. Refresh after revocation. Previously viewed content cannot be recalled.
+
+## Operations
+
+The database lives in a separate pawimpact_web schema. With the owner environment local only, run `uv run --env-file .env python -m deploy.provision` from the root. It verifies the project, creates a dedicated login on initial provisioning, applies versioned SQL and grants runtime permissions. Keep artifacts/host-access private. Store only the restricted pooled DATABASE_URL and random CRON_SECRET as sensitive Vercel production variables. Never deploy the root directory or owner file. The trusted host list pins the alias.
+
+Run npm ci in apps/web. From the root run `bash scripts/host-build.sh` on Linux. Check artifacts/host contains only the generated site, function, API source and deployment configuration plus local Vercel metadata. Link this folder to the pawimpact project. Stage with `vercel deploy --prod --skip-domain`. Verify /health/ready, promote the verified deployment and run `PAW_PUBLIC_TEST=1 npx playwright test --timeout=125000` in apps/web. Roll back by promoting the previous compatible deployment. Never roll back ledger history. Production promotion remains an operator action.
+
+Server requests consume shared Postgres minute buckets for address, session and global quotas. Exercise creation and image uploads have tighter limits. The API logs route templates, latency and response status. Inspect Vercel function errors and cron runs. The daily cron at 03:15 UTC authenticates with CRON_SECRET, reconciles and removes at most 200 expired workspaces per invocation following a one-day grace period. Access stops at 24 hours even when cleanup is delayed. Staged evidence has a 15-minute TTL. Maintenance only operates on the disposable hosted schema. Database backups and infrastructure logs may have separate retention. Check /health/ready after every release.

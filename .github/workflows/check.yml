@@ -39,3 +39,9 @@ jobs:
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:8210/health/ready
           curl --retry 10 --retry-connrefused --retry-delay 1 -fsS http://127.0.0.1:3210/ -o /dev/null
           npm test
+      - name: Verify hosted build without credentials
+        run: |
+          bash scripts/host-build.sh
+          test -s artifacts/host/site/index.html
+          test -s artifacts/host/api/index.py
+          test ! -e artifacts/host/.env

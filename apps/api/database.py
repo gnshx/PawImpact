@@ -9,6 +9,10 @@ import psycopg
 from psycopg.rows import dict_row
 
 
+def hosted():
+    return os.getenv("PAW_HOSTED") == "1"
+
+
 def neon_connection(*, direct=False):
     url = os.getenv("DATABASE_URL_UNPOOLED") if direct else None
     url = url or os.getenv("DATABASE_URL")
@@ -33,7 +37,11 @@ def connect():
     if target == "neon":
         conn = neon_connection()
         try:
-            conn.execute("SET LOCAL search_path TO pawimpact")
+            conn.execute(
+                "SET LOCAL search_path TO pawimpact_web"
+                if hosted()
+                else "SET LOCAL search_path TO pawimpact"
+            )
         except Exception:
             conn.close()
             raise
@@ -50,22 +58,30 @@ def connect():
     )
 
 
-def migrate(conn):
+def migrate(conn, *, web=False):
     """Caller owns the transaction. Reject unrelated schemas and changed history."""
     conn.execute("SET LOCAL lock_timeout = '10s'")
     conn.execute("SELECT pg_advisory_xact_lock(743693256)")
+    schema = "pawimpact_web" if web else "pawimpact"
     exists = conn.execute(
-        "select to_regnamespace('pawimpact') is not null as found"
+        "select to_regnamespace(%s) is not null as found", (schema,)
     ).fetchone()["found"]
     if not exists:
-        conn.execute("CREATE SCHEMA pawimpact")
         conn.execute(
-            "CREATE TABLE pawimpact.schema_history(name text primary key, digest text not null, applied timestamptz not null default now())"
+            psycopg.sql.SQL("CREATE SCHEMA {}").format(psycopg.sql.Identifier(schema))
         )
-    conn.execute("SET LOCAL search_path TO pawimpact")
+    conn.execute(
+        psycopg.sql.SQL("SET LOCAL search_path TO {}").format(
+            psycopg.sql.Identifier(schema)
+        )
+    )
+    if not exists:
+        conn.execute(
+            "CREATE TABLE schema_history(name text primary key, digest text not null, applied timestamptz not null default now())"
+        )
     history = {
         r["name"]: r["digest"]
-        for r in conn.execute("select name,digest from pawimpact.schema_history")
+        for r in conn.execute("select name,digest from schema_history")
     }
     files = sorted(Path(__file__).with_name("migrations").glob("*.sql"))
     if not files or set(history) != {p.name for p in files[: len(history)]}:
@@ -80,7 +96,7 @@ def migrate(conn):
             continue
         conn.execute(sql.decode("utf-8"))
         conn.execute(
-            "insert into pawimpact.schema_history(name,digest) values (%s,%s)",
+            "insert into schema_history(name,digest) values (%s,%s)",
             (path.name, digest),
         )
         applied.append(path.name)
