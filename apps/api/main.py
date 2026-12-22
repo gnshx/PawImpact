@@ -1,33 +1,21 @@
 import hashlib
-import os
 import secrets
 from typing import Annotated, Literal
 from uuid import UUID, uuid4
 
 import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException
-from psycopg.rows import dict_row
 from psycopg.types.json import Jsonb
 from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
+from .database import connect
 from .policy import LIMIT, diversify, rank
 
 app = FastAPI(title="PawImpact · synthetic sandbox")
 app.add_middleware(
     TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost", "testserver"]
 )
-
-
-def connect():
-    return psycopg.connect(
-        host="127.0.0.1",
-        port=int(os.getenv("PAW_PORT", "55439")),
-        user="paw",
-        dbname="paw",
-        password=os.environ["POSTGRES_PASSWORD"],
-        row_factory=dict_row,
-    )
 
 
 def db():

@@ -66,3 +66,5 @@ Edit or discard a saved draft before submitting. Approve a shelter update in Rev
 In Shelter, set a beneficiary, category and timeframe. Budget items must sum to the goal. Save a draft before adding a consented JPEG or PNG and description. Reviewers see the estimate and photo. A rejection can be revised as a new draft. An approval opens the case for simulation. Sponsor settings support category, duration, percentage and limits per contribution and case.
 
 Select **Create donor link** on an approved case, then **Open as donor**. The new tab has access to one case and its own history. Another browser on the same computer can use the copied link. Keep links private. Anyone holding one can simulate gifts to that case. Revoke the link from Shelter to stop further access, including receipt retrieval. Previously viewed or printed content cannot be recalled. Resetting the exercise also revokes its links. The exercise expires after 24 hours even if the simulated campaign deadline is later.
+
+[Neon database setup and migration safety](docs/neon.md)
