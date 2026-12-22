@@ -249,3 +249,61 @@ article details {
 details p {
   padding-bottom: 12px;
 }
+.photo {
+  width: 100%;
+  max-height: 420px;
+  object-fit: contain;
+  border-radius: 16px;
+  background: #edf4e8;
+  margin-top: 16px;
+}
+.cost,
+.line {
+  display: flex;
+  align-items: end;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+  border-bottom: 1px solid #dce3da;
+  padding-bottom: 8px;
+}
+.line label {
+  flex: 1 1 130px;
+}
+.link,
+footer {
+  margin-top: 20px;
+  padding: 16px;
+  border-radius: 14px;
+  background: #eff4ea;
+}
+input[type="checkbox"] {
+  width: 22px;
+  display: inline-block;
+  vertical-align: middle;
+}
+form,
+form > *,
+article,
+.bar > * {
+  min-width: 0;
+}
+.bar label {
+  flex-wrap: wrap;
+}
+.bar label:has(select) {
+  max-width: 200px;
+}
+@media print {
+  button,
+  nav,
+  details,
+  footer,
+  form,
+  .photo {
+    display: none !important;
+  }
+  article {
+    border: none;
+  }
+}

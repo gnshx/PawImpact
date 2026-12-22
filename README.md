@@ -38,7 +38,7 @@ npx next start -H 127.0.0.1 -p 3210
 Open http://127.0.0.1:3210 in one tab. In Shelter, save a fictional RM100 case and submit it. In Review, read the estimate, enter a reason and approve. In Sponsor, activate RM50 with an RM10 cap. In Discover, review and confirm RM20. Replay the confirmation, then compare Sponsor and Shelter. To run browser checks with both servers up, run `npx playwright install chromium && npm test` in apps/web. Set CHROME to an existing Chromium executable to skip installation. Stop services with Ctrl+C and `docker compose stop`.
 
 ### Scope
-This is a local walkthrough. The browser holds all four demo capabilities in session storage. No external authentication, file uploads, real transfers or partner connections. Each new independent tab session starts empty. Approval publishes a single snapshot. All amounts refer to simulation. See docs/discovery.md for evidence and limitations.
+This is a local walkthrough. The browser holds all four demo capabilities in session storage. Only synthetic estimates and rights-cleared test images are supported. External authentication, real transfers and partner connections remain outside this sandbox. Each new independent tab session starts empty. Approval publishes a single snapshot. All amounts refer to simulation. See docs/discovery.md for evidence and limitations.
 
 ### Isolated foundation checks
 Run `bash scripts/fresh.sh` from the repo root after staging changes to exercise the Git index with disposable PostgreSQL on 55448, a new Python environment and a clean npm build. Requires Docker and unused port 55448. With the API running, `uv run python scripts/seed.py` creates a fresh synthetic draft and saves its four short-lived capabilities in a private ignored file. Never share those files. POST /v1/demo/reset with shelter authorization expires all four keys and starts a separate empty workspace. It preserves history. Plain text uploads are for synthetic estimates only, restricted to the shelter until submitted, with 15-minute staging access.
@@ -47,3 +47,8 @@ Run `bash scripts/fresh.sh` from the repo root after staging changes to exercise
 Edit or discard a saved draft before submitting. Approve a shelter update in Review. Report a published case from Discover, then pause and resume it with reasons in Review. Preview a sponsor match, inspect aggregate net allocations, simulate a decline or refund, and inspect Contribution history. Review shows reconciliation issues. Use journal for net ledger entries including reversals.
 
 [Phase verification record](docs/phases.md)
+
+### Testing a separate donor session
+In Shelter, set a beneficiary, category and timeframe. Budget items must sum to the goal. Save a draft before adding a consented JPEG or PNG and description. Reviewers see the estimate and photo. A rejection can be revised as a new draft. An approval opens the case for simulation. Sponsor settings support category, duration, percentage and limits per contribution and case.
+
+Select **Create donor link** on an approved case, then **Open as donor**. The new tab has access to one case and its own history. Another browser on the same computer can use the copied link. Keep links private. Anyone holding one can simulate gifts to that case. Revoke the link from Shelter to stop further access, including receipt retrieval. Previously viewed or printed content cannot be recalled. Resetting the exercise also revokes its links. The exercise expires after 24 hours even if the simulated campaign deadline is later.

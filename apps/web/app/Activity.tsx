@@ -21,9 +21,11 @@ export function Activity({
   items,
   write,
   issues,
+  openReceipt,
 }: {
   role: string;
   items: Item[];
+  openReceipt?: (id: string, campaign: string) => void;
   write: Write;
   issues: { issue: string; id: string }[];
 }) {
@@ -131,7 +133,13 @@ export function Activity({
       {items.map((x) => (
         <p key={x.id}>
           {x.animal} · {x.status} · {rm(x.amount)} requested ·{" "}
-          {rm(x.status === "confirmed" ? x.matched : 0)} net match · {x.id}
+          {rm(x.status === "confirmed" ? x.matched : 0)} net match · {x.id}{" "}
+          <button
+            className="back"
+            onClick={() => openReceipt?.(x.id, x.campaign)}
+          >
+            Open receipt
+          </button>
         </p>
       ))}
     </details>

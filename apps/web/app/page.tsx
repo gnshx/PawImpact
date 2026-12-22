@@ -9,6 +9,7 @@ import {
   ArrowRight,
 } from "lucide-react";
 import { Activity, Message } from "./Activity";
+import { Picture, LinkPanel, Category, Budget, terms } from "./Campaign";
 import Companions from "./Companions";
 
 const roles = {
@@ -21,6 +22,16 @@ type Role = keyof typeof roles;
 type Keys = Record<Role, string>;
 type Case = {
   paused?: boolean;
+  photo_alt?: string;
+  share_id?: string;
+  revision_id?: string;
+  availability?: string;
+  beneficiary: string;
+  story: string;
+  category: string;
+  days: number;
+  deadline?: string;
+  milestones: { label: string; amount: number }[];
   updates?: { text: string; date: string }[];
   version: number;
   id: string;
@@ -35,7 +46,15 @@ type Case = {
   evidence?: string;
   reason?: string;
 };
-type Fund = { budget: number; cap: number; available: number; expires: string };
+type Fund = {
+  ratio: number;
+  campaign_cap?: number;
+  category: string;
+  budget: number;
+  cap: number;
+  available: number;
+  expires: string;
+};
 type Receipt = {
   id: string;
   amount: number;
@@ -98,8 +117,13 @@ function Amount({
     </label>
   );
 }
+let joining: Promise<{ token: string; campaign: string }> | undefined;
 let creating: Promise<Keys> | undefined;
 export default function Page() {
+  const [guest, setGuest] = useState(""),
+    [sort, setSort] = useState("recommended"),
+    [filter, setFilter] = useState("All");
+  const checkoutKey = "checkout" + guest;
   const [keys, setKeys] = useState<Keys>(),
     [role, setRole] = useState<Role>("donor"),
     [editing, setEditing] = useState<Case>(),
@@ -138,36 +162,71 @@ export default function Page() {
     if (r === "reviewer")
       setIssues(await api("review/reconciliation/run", k[r], {}));
     if (r === "sponsor") setFund(await api("sponsor/funds", k[r]));
-    else
-      setRows(
-        await api(
-          r === "donor" ? "campaigns?preference=" + p + "&mixed=" + m : "work",
-          k[r],
-        ),
-      );
+    else if (r !== "donor") setRows(await api("work", k[r]));
+    else if (guest) select(await api("campaigns/" + selected!.id, k.donor));
+    else {
+      const all: Case[] = [];
+      for (;;) {
+        const page = await api(
+          "campaigns?preference=" + p + "&mixed=" + m + "&offset=" + all.length,
+          k.donor,
+        );
+        all.push(...page);
+        if (page.length < 50) break;
+      }
+      setRows(all);
+    }
+  }
+  async function reopen(id: string, campaign: string, k: Keys, key: string) {
+    const row = await api("campaigns/" + campaign, k.donor);
+    const result = await api("contributions/" + id, k.donor);
+    sessionStorage.setItem(key, JSON.stringify({ id, campaign }));
+    select(row);
+    setReceipt(result);
   }
   useEffect(() => {
+    const reload = () => location.reload();
+    window.addEventListener("hashchange", reload);
+    const link = location.hash.startsWith("#share=")
+      ? location.hash.slice(7) || "invalid"
+      : "";
+    setGuest(link);
     run(async () => {
-      const saved = sessionStorage.getItem("demo");
-      const k: Keys = saved
-        ? JSON.parse(saved)
-        : await (creating ??= api("demo", undefined, {}));
-      sessionStorage.setItem("demo", JSON.stringify(k));
+      let k: Keys;
+      if (link) {
+        if (!/^[a-f0-9-]{36}$/i.test(link)) throw Error("Invalid donor link.");
+        const saved = sessionStorage.getItem("supporter" + link);
+        const info = saved
+          ? JSON.parse(saved)
+          : await (joining ??= api("shared/" + link, undefined, {}));
+        sessionStorage.setItem("supporter" + link, JSON.stringify(info));
+        k = { donor: info.token, sponsor: "", reviewer: "", shelter: "" };
+        const detail = await api("campaigns/" + info.campaign, k.donor);
+        setItems(await api("dashboard", k.donor));
+        select(detail);
+      } else {
+        const saved = sessionStorage.getItem("demo");
+        k = saved
+          ? JSON.parse(saved)
+          : await (creating ??= api("demo", undefined, {}));
+        sessionStorage.setItem("demo", JSON.stringify(k));
+        await load(k, "donor");
+      }
       setKeys(k);
-      await load(k, "donor");
-      const pending = sessionStorage.getItem("checkout");
+      const pending = sessionStorage.getItem("checkout" + link);
       if (pending) {
         const c = JSON.parse(pending);
-        const result = await api("contributions/" + c.id, k.donor);
-        select(c.row);
-        setReceipt(result);
+        await reopen(c.id, c.campaign ?? c.row.id, k, "checkout" + link);
       }
     });
+    return () => window.removeEventListener("hashchange", reload);
   }, []);
   function go(r: Role) {
     if (!keys) return;
     setEditing(undefined);
     setSearch("");
+    setSort("recommended");
+    setFilter("All");
     setItems([]);
     setIssues([]);
     setEstimate(undefined);
@@ -190,6 +249,16 @@ export default function Page() {
     run(async () => {
       const body = Object.fromEntries(fields);
       delete body.file;
+      delete body.line;
+      delete body.cost;
+      const milestones = fields
+        .getAll("line")
+        .map((label, i) => ({ label, amount: sen(fields.getAll("cost")[i]) }));
+      if (
+        milestones.length &&
+        milestones.reduce((n, m) => n + m.amount, 0) !== sen(fields.get("goal"))
+      )
+        throw Error("Budget items must add up to the funding goal.");
       const file = fields.get("file");
       if (file instanceof File && file.name) {
         if (file.size > 2000 || !file.name.toLowerCase().endsWith(".txt"))
@@ -212,7 +281,13 @@ export default function Page() {
       await api(
         "shelter/campaigns" + (editing ? "/" + editing.id + "/draft" : ""),
         keys!.shelter,
-        { ...body, goal: sen(fields.get("goal")), version: editing?.version },
+        {
+          ...body,
+          milestones,
+          days: Number(fields.get("days")),
+          goal: sen(fields.get("goal")),
+          version: editing?.version,
+        },
         undefined,
         editing ? "PATCH" : "POST",
       );
@@ -232,8 +307,8 @@ export default function Page() {
       sessionStorage.setItem(name, key);
       const result = await api("contributions/intents", keys!.donor, body, key);
       sessionStorage.setItem(
-        "checkout",
-        JSON.stringify({ id: result.id, row: selected }),
+        checkoutKey,
+        JSON.stringify({ id: result.id, campaign: selected!.id }),
       );
       sessionStorage.removeItem(name);
       setReceipt(result);
@@ -253,13 +328,35 @@ export default function Page() {
     });
   }
   function finish() {
-    sessionStorage.removeItem("checkout");
+    sessionStorage.removeItem(checkoutKey);
+    if (guest) {
+      setReceipt(undefined);
+      run(() => load(keys!, "donor"));
+      return;
+    }
     go("donor");
   }
-  const visible = rows.filter((c) =>
-    (c.animal + " " + c.purpose)
-      .toLowerCase()
-      .includes(search.trim().toLowerCase()),
+  const visible = rows.filter(
+    (c) =>
+      (filter === "All" || filter === c.category) &&
+      (c.animal + " " + c.purpose + " " + c.beneficiary)
+        .toLowerCase()
+        .includes(search.trim().toLowerCase()),
+  );
+  if (sort === "gap")
+    visible.sort((a, b) => b.goal - b.raised - (a.goal - a.raised));
+  if (sort === "newest")
+    visible.sort((a, b) => Date.parse(b.reviewed) - Date.parse(a.reviewed));
+  const history = (
+    <Activity
+      role={role}
+      items={items}
+      issues={issues}
+      write={write}
+      openReceipt={(id, campaign) =>
+        run(() => reopen(id, campaign, keys!, checkoutKey))
+      }
+    />
   );
   return (
     <>
@@ -268,29 +365,33 @@ export default function Page() {
           <b>
             <PawPrint /> PawImpact
           </b>
-          <nav aria-label="Demo roles">
-            {(Object.keys(roles) as Role[]).map((r, i) => {
-              const Icon = [Compass, House, ClipboardCheck, HeartHandshake][i];
-              return (
-                <button
-                  key={r}
-                  disabled={busy || !keys}
-                  aria-pressed={r === role}
-                  onClick={() => go(r)}
-                >
-                  <Icon size={18} />
-                  {roles[r]}
-                </button>
-              );
-            })}
-          </nav>
+          {!guest && keys && (
+            <nav aria-label="Demo roles">
+              {(Object.keys(roles) as Role[]).map((r, i) => {
+                const Icon = [Compass, House, ClipboardCheck, HeartHandshake][
+                  i
+                ];
+                return (
+                  <button
+                    key={r}
+                    disabled={busy || !keys}
+                    aria-pressed={r === role}
+                    onClick={() => go(r)}
+                  >
+                    <Icon size={18} />
+                    {roles[r]}
+                  </button>
+                );
+              })}
+            </nav>
+          )}
         </div>
       </header>
       <main>
         <aside>
           Independent sandbox · Synthetic cases only · No real money or fees
         </aside>
-        {role === "donor" && !selected && (
+        {role === "donor" && !guest && !selected && (
           <section className="hero">
             <div>
               <h1>Help rescue animals get the care they need.</h1>
@@ -307,11 +408,15 @@ export default function Page() {
         )}
         {error && (
           <p role="alert">
-            {error} <button onClick={() => location.reload()}>Retry</button>
-            {error === "Open a new demo" && (
+            {guest && error === "Open a new demo"
+              ? "This link is unavailable or expired."
+              : error}{" "}
+            <button onClick={() => location.reload()}>Retry</button>
+            {!guest && error === "Open a new demo" && (
               <button
                 onClick={() => {
-                  sessionStorage.clear();
+                  sessionStorage.removeItem("demo");
+                  sessionStorage.removeItem("checkout");
                   location.reload();
                 }}
               >
@@ -323,6 +428,7 @@ export default function Page() {
         <div role="status">{busy ? "Loading…" : notice}</div>
         <fieldset disabled={busy || !keys}>
           {selected && <h1>Care plan</h1>}
+          {guest && history}
           {role === "shelter" && (
             <>
               <h1>Plan a rescue</h1>
@@ -345,7 +451,37 @@ export default function Page() {
                   </select>
                 </label>
                 <label>
-                  Care plan and single budget item
+                  Beneficiary
+                  <input
+                    name="beneficiary"
+                    defaultValue={editing?.beneficiary ?? "Demo shelter"}
+                    required
+                    minLength={2}
+                    maxLength={80}
+                  />
+                </label>
+                <Category value={editing?.category} />
+                <label>
+                  Days after approval
+                  <input
+                    name="days"
+                    type="number"
+                    min="1"
+                    max="90"
+                    required
+                    defaultValue={editing?.days ?? 30}
+                  />
+                </label>
+                <label>
+                  Rescue story (optional)
+                  <textarea
+                    name="story"
+                    maxLength={1200}
+                    defaultValue={editing?.story}
+                  />
+                </label>
+                <label>
+                  Care plan
                   <textarea
                     name="purpose"
                     defaultValue={editing?.purpose}
@@ -359,6 +495,7 @@ export default function Page() {
                   label="Funding goal"
                   value={editing ? (editing.goal / 100).toFixed(2) : "100"}
                 />
+                <Budget initial={editing?.milestones} />
                 <label>
                   Private estimate · fictional text only
                   <textarea
@@ -421,7 +558,10 @@ export default function Page() {
                     {money(fund.budget)} committed
                   </p>
                   <p>
-                    1:1 up to {money(fund.cap)} per contribution · Ends{" "}
+                    {fund.category} · {fund.ratio / 100}%{" "}
+                    {fund.campaign_cap &&
+                      "· " + money(fund.campaign_cap) + " per case"}{" "}
+                    · up to {money(fund.cap)} per contribution · Ends{" "}
                     {new Date(fund.expires).toLocaleString()}
                   </p>
                 </article>
@@ -433,15 +573,43 @@ export default function Page() {
                     const f = new FormData(e.currentTarget);
                     write(
                       "sponsor/funds",
-                      { budget: sen(f.get("budget")), cap: sen(f.get("cap")) },
+                      terms(f, sen),
                       "Simulated fund active",
                     );
                   }}
                 >
                   <p>
-                    Match all approved cases 1:1 for 24 hours, limited by the
-                    remaining goal and budget. One simulated fund per exercise.
+                    Matches are limited by the remaining goal and budget. One
+                    simulated fund per exercise.
                   </p>
+                  <Category all value="All" />
+                  <label>
+                    Match rate
+                    <select name="ratio" defaultValue="10000">
+                      <option value="10000">100%</option>
+                      <option value="5000">50%</option>
+                      <option value="2500">25%</option>
+                    </select>
+                  </label>
+                  <label>
+                    Duration in hours
+                    <input
+                      type="number"
+                      name="hours"
+                      min="1"
+                      max="24"
+                      required
+                      defaultValue={24}
+                    />
+                  </label>
+                  <label>
+                    Optional cap per case (MYR)
+                    <input
+                      name="campaign_cap"
+                      inputMode="decimal"
+                      pattern="[0-9]{1,7}([.][0-9]{1,2})?"
+                    />
+                  </label>
                   <Amount name="budget" label="Budget" value="50" />
                   <Amount name="cap" label="Cap per contribution" value="10" />
                   <button
@@ -453,10 +621,11 @@ export default function Page() {
                       const f = new FormData(form);
                       run(async () =>
                         setEstimate(
-                          await api("sponsor/preview", keys!.sponsor, {
-                            budget: sen(f.get("budget")),
-                            cap: sen(f.get("cap")),
-                          }),
+                          await api(
+                            "sponsor/preview",
+                            keys!.sponsor,
+                            terms(f, sen),
+                          ),
                         ),
                       );
                     }}
@@ -465,8 +634,8 @@ export default function Page() {
                   </button>
                   {estimate !== undefined && (
                     <p>
-                      For RM 20 against a RM 100 gap, the estimated match is{" "}
-                      {money(estimate.estimate)}. No budget reserved.
+                      For an eligible RM 20 against a RM 100 gap, the estimated
+                      match is {money(estimate.estimate)}. No budget reserved.
                       <br />
                       Ten identical synthetic cases would receive the following
                       matches in MYR.
@@ -487,16 +656,23 @@ export default function Page() {
               )}
             </>
           )}
-          {role === "donor" && !selected && (
+          {role === "donor" && !guest && !selected && (
             <>
-              <Activity
-                role={role}
-                items={items}
-                issues={issues}
-                write={write}
-              />
+              {history}
               <div className="bar">
                 <h2>Open campaigns</h2>
+                <label>
+                  Sort
+                  <select
+                    value={sort}
+                    onChange={(e) => setSort(e.target.value)}
+                  >
+                    <option value="recommended">Recommended</option>
+                    <option value="gap">Largest gap</option>
+                    <option value="newest">Newest</option>
+                  </select>
+                </label>
+                <Category all value={filter} onSelect={setFilter} />
                 <label>
                   <input
                     style={{ width: 22 }}
@@ -539,11 +715,12 @@ export default function Page() {
           {role !== "sponsor" &&
             !selected &&
             !busy &&
+            !guest &&
             !visible.length &&
             !error && (
               <article>
                 {role === "donor"
-                  ? search
+                  ? search || filter !== "All"
                     ? "No matching cases. Clear your search to see all campaigns."
                     : "No open campaigns yet. Save a case in Shelter, submit it, then approve it in Review."
                   : role === "reviewer"
@@ -556,9 +733,32 @@ export default function Page() {
               (c) => (
                 <article key={c.id}>
                   <small>
-                    Demo shelter · {c.species} · {c.status || "Published"}
+                    {c.beneficiary} · {c.species} · {c.category} ·{" "}
+                    {c.availability || c.status}
                   </small>
+                  {keys && c.photo_alt && (
+                    <Picture
+                      key={c.version}
+                      id={c.id}
+                      alt={c.photo_alt}
+                      token={keys![role]}
+                    />
+                  )}
                   <h2>{c.animal}</h2>
+                  {c.story && <p>{c.story}</p>}
+                  {c.deadline ? (
+                    <small>
+                      Deadline · {new Date(c.deadline).toLocaleString()}
+                    </small>
+                  ) : (
+                    <small>{c.days} days from approval</small>
+                  )}
+                  {c.milestones.map((item, i) => (
+                    <p className="cost" key={i}>
+                      {item.label}
+                      <strong>{money(item.amount)}</strong>
+                    </p>
+                  ))}
                   <p>{c.purpose}</p>
                   {c.paused && <p>Paused for review</p>}
                   {c.updates?.map((update, i) => (
@@ -568,7 +768,8 @@ export default function Page() {
                     </p>
                   ))}
                   {((role === "shelter" && c.status === "published") ||
-                    (role === "donor" && !selected)) && (
+                    (role === "donor" &&
+                      (!selected || (guest && !receipt)))) && (
                     <Message
                       id={c.id}
                       shelter={role === "shelter"}
@@ -596,6 +797,113 @@ export default function Page() {
                   )}
                   {c.evidence && <p>Private estimate · {c.evidence}</p>}
                   {c.reason && <p>Review · {c.reason}</p>}
+                  {role === "shelter" &&
+                    c.status === "published" &&
+                    (c.share_id ? (
+                      <LinkPanel
+                        id={c.share_id}
+                        revoke={() =>
+                          write(
+                            "shelter/campaigns/" + c.id + "/revoke",
+                            {},
+                            "Donor link revoked.",
+                          )
+                        }
+                      />
+                    ) : (
+                      c.availability === "published" && (
+                        <button
+                          onClick={() =>
+                            write(
+                              "shelter/campaigns/" + c.id + "/share",
+                              {},
+                              "Donor link created.",
+                            )
+                          }
+                        >
+                          Create donor link
+                        </button>
+                      )
+                    ))}
+                  {role === "shelter" &&
+                    c.status === "rejected" &&
+                    !c.revision_id && (
+                      <button
+                        onClick={() =>
+                          write(
+                            "shelter/campaigns/" + c.id + "/revise",
+                            {},
+                            "Revision ready. Edit the new draft and resubmit.",
+                          )
+                        }
+                      >
+                        Create revision
+                      </button>
+                    )}
+                  {role === "shelter" && c.status === "draft" && !editing && (
+                    <details>
+                      <summary>Add or replace photo</summary>
+                      <form
+                        onSubmit={(e) => {
+                          e.preventDefault();
+                          const f = new FormData(e.currentTarget);
+                          run(async () => {
+                            const file = f.get("picture") as File;
+                            if (file.size > 2097152)
+                              throw Error("Use a photo up to 2 MiB.");
+                            const res = await fetch(
+                              "/v1/assets/photos/" +
+                                c.id +
+                                "?version=" +
+                                c.version +
+                                "&consent=true",
+                              {
+                                method: "PUT",
+                                body: file,
+                                headers: {
+                                  Authorization: "Bearer " + keys!.shelter,
+                                  "Content-Type": file.type,
+                                  "X-Alt-Text": encodeURIComponent(
+                                    String(f.get("alt")),
+                                  ),
+                                },
+                              },
+                            );
+                            if (!res.ok)
+                              throw Error(
+                                "Photo rejected. Refresh and use a still JPEG or PNG under 8 megapixels.",
+                              );
+                            await load(keys!, "shelter");
+                            setNotice("Photo saved.");
+                          });
+                        }}
+                      >
+                        <label>
+                          JPEG or PNG · 2 MiB maximum
+                          <input
+                            required
+                            type="file"
+                            name="picture"
+                            accept="image/png,image/jpeg"
+                          />
+                        </label>
+                        <label>
+                          Image description
+                          <input
+                            required
+                            name="alt"
+                            minLength={3}
+                            maxLength={160}
+                          />
+                        </label>
+                        <label>
+                          <input type="checkbox" required /> I have permission
+                          to share this photo
+                        </label>
+                        <button>Save photo</button>
+                      </form>
+                    </details>
+                  )}
                   {role === "shelter" && c.status === "draft" && !editing && (
                     <>
                       <button
@@ -672,13 +980,13 @@ export default function Page() {
                       <button>Record decision</button>
                     </form>
                   )}
-                  {role === "donor" && !selected && (
+                  {role === "donor" && !guest && !selected && (
                     <>
                       <p>Why recommended? {c.why}</p>
                       <button onClick={() => select(c)}>View care plan</button>
                     </>
                   )}
-                  {selected && !receipt && (
+                  {selected && c.status === "published" && !receipt && (
                     <form onSubmit={checkout}>
                       <Amount
                         name="amount"
@@ -702,6 +1010,11 @@ export default function Page() {
                                 : "Confirmed simulation"}
                       </h3>
                       <p>Reference {receipt.id}</p>
+                      {["confirmed", "refunded"].includes(receipt.status) && (
+                        <button onClick={() => window.print()}>
+                          Print receipt
+                        </button>
+                      )}
                       <p>Contribution {money(receipt.amount)}</p>
                       {receipt.status === "pending" && (
                         <p>
@@ -741,9 +1054,9 @@ export default function Page() {
                       )}
                     </>
                   )}
-                  {selected && (
+                  {selected && (!guest || receipt) && (
                     <button className="back" onClick={finish}>
-                      Back to campaigns
+                      {guest ? "Return to case" : "Back to campaigns"}
                     </button>
                   )}
                 </article>
@@ -751,6 +1064,36 @@ export default function Page() {
             )}
           </div>
         </fieldset>
+        {keys && !guest && (
+          <footer>
+            <details>
+              <summary>How this sandbox works</summary>
+              <p>
+                Save a fictional case in Shelter and submit it. Switch to Review
+                to check the evidence. Optionally activate a Sponsor fund.
+                Contribute through Discover or a donor link. Receipts stay in
+                the current browser tab.
+              </p>
+              <button
+                disabled={busy}
+                className="back"
+                onClick={() => {
+                  if (
+                    confirm("End this exercise and revoke all its donor links?")
+                  )
+                    run(async () => {
+                      const fresh = await api("demo/reset", keys.shelter, {});
+                      sessionStorage.setItem("demo", JSON.stringify(fresh));
+                      sessionStorage.removeItem("checkout");
+                      location.reload();
+                    });
+                }}
+              >
+                Reset exercise
+              </button>
+            </details>
+          </footer>
+        )}
       </main>
     </>
   );

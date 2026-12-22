@@ -39,7 +39,15 @@ class Quota:
                 if message["type"] == "http.disconnect":
                     return
                 size += len(message.get("body", b""))
-                if size > 16384 or len(messages) >= 128:
+                if (
+                    size
+                    > (
+                        2097152
+                        if scope["path"].startswith("/v1/assets/photos/")
+                        else 16384
+                    )
+                    or len(messages) >= 128
+                ):
                     return await JSONResponse({"detail": "Request too large"}, 413)(
                         scope, receive, send
                     )

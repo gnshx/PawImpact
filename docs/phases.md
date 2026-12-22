@@ -44,3 +44,8 @@ The later [private GPU study](gpu-study.md) trained six networks across three pr
 
 ## Product completion · campaign API
 Migration 008 adds itemized budgets, fixed approval windows, immutable revision ancestry, sponsor ratio, category and campaign ceilings. The owner can create and revoke individual guest links. A separate session key scopes every guest to one approved campaign, including their own checkout keys and receipts. The shelter exercise expires in 24 hours. Reset invalidates active links. All 27 backend tests passed with the new migration, including concurrent matching cap exhaustion, refund capacity, same-key guest isolation, cross-room negative tests and link revocation.
+
+## Product completion · browser journeys
+Migration 009 stores one consented photo per draft. Uploads are limited to 2 MiB and eight megapixels. The server checks the format, normalizes orientation, scales and re-encodes without source metadata. Access follows campaign permissions. No malware scanning or content moderation service is implied. Review images manually and use only synthetic content.
+
+28 API checks passed. Five existing Chromium journeys passed. A sixth journey exposed premature rendering of the photo before the scoped key was available. After correcting that ordering, the test passed with three browser contexts, a RM20 simulation and RM4 capped match, separate receipt histories and revocation. See README for the walkthrough.

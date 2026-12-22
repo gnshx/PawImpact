@@ -93,3 +93,49 @@ def test_itemized_revision():
     rows = client.get("/v1/work", headers=u["shelter"]).json()
     assert rows[0]["parent_id"] == cid and rows[0]["milestones"] == case["milestones"]
     assert rows[1]["status"] == "rejected" and rows[1]["reason"] == "Add details"
+
+
+def test_photo():
+    from io import BytesIO
+
+    from PIL import Image
+
+    u = room()
+    cid = client.post("/v1/shelter/campaigns", headers=u["shelter"], json=draft).json()[
+        "id"
+    ]
+    url = f"/v1/assets/photos/{cid}"
+    headers = {
+        **u["shelter"],
+        "content-type": "image/png",
+        "X-Alt-Text": "Fictional%20cat",
+    }
+
+    def put(data, consent=True):
+        return client.put(
+            url + f"?version=1&consent={consent}", headers=headers, content=data
+        )
+
+    assert put(b"bad").status_code == 422
+    data = BytesIO()
+    Image.new("RGB", (64, 64)).save(data, format="PNG")
+    assert put(data.getvalue(), False).status_code == 422
+    assert put(data.getvalue()).is_success
+    assert client.get(url, headers=u["donor"]).status_code == 404
+    assert client.get(url, headers=u["reviewer"]).status_code == 404
+    client.post(
+        f"/v1/shelter/campaigns/{cid}/submit", headers=u["shelter"]
+    ).raise_for_status()
+    assert client.get(url, headers=u["reviewer"]).is_success
+    assert put(data.getvalue()).status_code == 409
+    client.post(
+        f"/v1/review/revisions/{cid}/decision",
+        headers=u["reviewer"],
+        json={"decision": "published", "reason": "Verified sample"},
+    ).raise_for_status()
+    assert client.get(url, headers=u["donor"]).content.startswith(b"\xff\xd8")
+    assert client.get(url, headers=room()["donor"]).status_code == 404
+    assert (
+        client.get("/v1/campaigns", headers=u["donor"]).json()[0]["photo_alt"]
+        == "Fictional cat"
+    )

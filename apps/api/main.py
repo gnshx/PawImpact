@@ -174,7 +174,7 @@ def revise(cid: UUID, conn: DB, user: Actor):
 def work(conn: DB, user: Actor):
     check(user["role"] in ["shelter", "reviewer"], "Private", 403)
     return conn.execute(
-        "select c.*,exists(select from paused where campaign=c.id) paused, (select id from shares where campaign=c.id and revoked is null) share_id, (select id from campaigns where parent_id=c.id) revision_id, (select status from published_cases where id=c.id) availability from campaigns c where room=%s and (%s='shelter' or status='submitted') order by created desc",
+        "select c.*,(select alt from pictures where campaign=c.id) photo_alt,exists(select from paused where campaign=c.id) paused, (select id from shares where campaign=c.id and revoked is null) share_id, (select id from campaigns where parent_id=c.id) revision_id, (select status from published_cases where id=c.id) availability from campaigns c where room=%s and (%s='shelter' or status='submitted') order by created desc",
         (user["room"], user["role"]),
     ).fetchall()
 
@@ -223,7 +223,7 @@ def discover(
 ):
     check(offset >= 0 and len(q) <= 120, "Invalid search", 422)
     rows = conn.execute(
-        """select * from published_cases where room=%s and status='published' and (%s::uuid is null or id=%s)
+        """select *,(select alt from pictures where campaign=id) photo_alt from published_cases where room=%s and status='published' and (%s::uuid is null or id=%s)
     and (%s='' or category=%s) and strpos(lower(concat_ws(' ',animal,purpose,beneficiary)),lower(%s))>0""",
         (user["room"], user["scope"], user["scope"], category, category, q),
     ).fetchall()
@@ -306,7 +306,8 @@ def discard(cid: UUID, version: int, conn: DB, user: Actor):
 def detail(cid: UUID, conn: DB, user: Actor):
     check(user["scope"] in (None, cid), "Unavailable", 404)
     row = conn.execute(
-        "select * from published_cases where id=%s and room=%s", (cid, user["room"])
+        "select *,(select alt from pictures where campaign=id) photo_alt from published_cases where id=%s and room=%s",
+        (cid, user["room"]),
     ).fetchone()
     check(row, "Unavailable", 404)
     del row["room"]

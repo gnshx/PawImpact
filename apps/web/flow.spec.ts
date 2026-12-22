@@ -111,3 +111,72 @@ test("Mobile keyboard and accessible role entry screens", async ({ page }) => {
     ).toEqual([]);
   }
 });
+
+test("Shared donor link, photo, itemization and private receipts", async ({
+  page,
+  browser,
+}) => {
+  const click = (name: string) =>
+    page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/");
+  await click("Shelter");
+  await page.getByLabel("Animal name").fill("Maple");
+  await page.getByLabel("Category").selectOption("Food");
+  await page.getByLabel("Care plan").fill("Six weeks of food");
+  await page.getByLabel("Private estimate").fill("Synthetic private estimate");
+  await click("Add budget item");
+  await page.getByLabel("Item 1", { exact: true }).fill("Meals");
+  await page.getByLabel("Cost (MYR)").fill("100");
+  await click("Save draft");
+  await page.getByText("Add or replace photo").click();
+  await page.locator("input[name=picture]").setInputFiles({
+    name: "demo.png",
+    mimeType: "image/png",
+    buffer: await page.screenshot({
+      clip: { x: 0, y: 0, width: 50, height: 50 },
+    }),
+  });
+  await page.getByLabel("Image description").fill("Synthetic placeholder");
+  await page.getByLabel(/permission to share/).check();
+  await click("Save photo");
+  await expect(page.getByText("Photo saved.")).toBeVisible();
+  await click("Submit for review");
+  await click("Review");
+  await page.getByLabel("Reason").fill("Verified");
+  await click("Record decision");
+  await click("Sponsor");
+  await page.getByLabel("Match rate").selectOption("2500");
+  await page.getByLabel("Optional cap").fill("4");
+  await click("Activate simulated fund");
+  await click("Shelter");
+  await click("Create donor link");
+  const url = await page.getByLabel("Donor link", { exact: true }).inputValue();
+  const guest = await browser.newPage({
+    viewport: { width: 360, height: 800 },
+  });
+  await guest.goto(url);
+  await expect(guest.getByAltText("Synthetic placeholder")).toBeVisible();
+  await expect(guest.getByText(/Synthetic private/)).toHaveCount(0);
+  await expect(guest.getByText(/Meals/)).toBeVisible();
+  await expect(guest.getByRole("navigation")).toHaveCount(0);
+  await guest.getByText("Review contribution").click();
+  await expect(guest.getByText(/Estimated match RM 4/)).toBeVisible();
+  await guest.getByText("Confirm simulation").click();
+  await expect(guest.getByText(/Total RM 24/)).toBeVisible();
+  await guest.getByText("Return to case").click();
+  await guest.getByText(/Contribution history/).click();
+  await guest.getByText("Open receipt").click();
+  await expect(guest.getByText("Print receipt")).toBeVisible();
+  const other = await browser.newPage();
+  await other.goto(url);
+  await expect(other.getByText(/RM 24.00 confirmed/)).toBeVisible();
+  await expect(other.getByText(/Contribution history/)).toHaveCount(0);
+  await click("Shelter");
+  await expect(page.getByText(/RM 24.00 confirmed/)).toBeVisible();
+  await click("Revoke link");
+  await expect(page.getByText("Donor link revoked.")).toBeVisible();
+  await guest.reload();
+  await expect(guest.getByText(/link is unavailable/)).toBeVisible();
+  await guest.close();
+  await other.close();
+});
