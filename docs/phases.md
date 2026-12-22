@@ -41,3 +41,6 @@ The repository is public. No grant of a license, release tag, public demo, YouTu
 
 ## Post-walkthrough research · December 22
 The later [private GPU study](gpu-study.md) trained six networks across three proxy tasks. All six parameter archives passed hash and shape checks. This supersedes the earlier status of no trained models for research. The application uses the same deterministic ranking and sandbox ledger. No learned donation model, public release or submission is implied.
+
+## Product completion · campaign API
+Migration 008 adds itemized budgets, fixed approval windows, immutable revision ancestry, sponsor ratio, category and campaign ceilings. The owner can create and revoke individual guest links. A separate session key scopes every guest to one approved campaign, including their own checkout keys and receipts. The shelter exercise expires in 24 hours. Reset invalidates active links. All 27 backend tests passed with the new migration, including concurrent matching cap exhaustion, refund capacity, same-key guest isolation, cross-room negative tests and link revocation.

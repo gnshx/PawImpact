@@ -25,6 +25,7 @@ class Resolution(Input):
 
 @router.post("/campaigns/{cid}/messages")
 def message(cid: UUID, data: Notice, user: Actor, conn: DB):
+    check(user["scope"] in (None, cid), "Unavailable", 404)
     require(user, "shelter" if data.kind == "update" else "donor")
     row = conn.execute(
         """insert into notices(campaign,kind,body)
@@ -62,7 +63,7 @@ def dashboard(user: Actor, conn: DB):
     query = {
         "donor": """select i.id,c.animal,i.status,i.amount,p.matched,i.campaign from intents i
          join campaigns c on i.campaign=c.id left join postings p on p.intent=i.id
-         where i.room=%s order by i.expires desc limit 100""",
+         where i.room=%s and i.supporter is not distinct from %s order by i.expires desc limit 100""",
         "shelter": """select count(*) cases,coalesce(sum(raised),0) total,coalesce(sum(goal-raised),0) gap
         from campaigns where room=%s and status='published'""",
         "reviewer": """select n.id,n.kind,n.body,n.created,c.animal,n.campaign,r.decision,r.reason,
@@ -72,14 +73,24 @@ def dashboard(user: Actor, conn: DB):
         "sponsor": """select c.animal,sum(-j.sen) matched from journal j join campaigns c on c.id=j.campaign
         where j.room=%s and j.account='sponsor' group by c.id,c.animal order by c.animal""",
     }
-    return conn.execute(query[user["role"]], (user["room"],)).fetchall()
+    args = (
+        (user["room"], user["supporter"])
+        if user["role"] == "donor"
+        else (user["room"],)
+    )
+    return conn.execute(query[user["role"]], args).fetchall()
 
 
 @router.post("/sponsor/preview")
 def preview(data: Fund, user: Actor):
     require(user, "sponsor")
     check(data.cap <= data.budget, "Cap exceeds budget", 422)
-    single = award(2000, 8000, data.budget, data.cap)
+    single = award(
+        2000 * data.ratio // 10000,
+        8000,
+        data.budget,
+        min(data.cap, data.campaign_cap or data.cap),
+    )
     ordered = [max(0, min(single, data.budget - i * single)) for i in range(10)]
     balanced = waterfill([single] * 10, data.budget)
     return {"estimate": single, "arrival": ordered, "balanced": balanced}

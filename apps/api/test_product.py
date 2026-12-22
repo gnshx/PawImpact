@@ -1,0 +1,95 @@
+from concurrent.futures import ThreadPoolExecutor
+from uuid import uuid4
+
+from apps.api.test_flow import client, confirm, draft, publish, room, start
+
+
+def test_guest_scope_replay_and_revocation():
+    u = room()
+    one = publish(u)
+    two = publish(u)
+    url = f"/v1/shelter/campaigns/{one}"
+    link = client.post(url + "/share", headers=u["shelter"]).json()["id"]
+
+    def guest():
+        token = client.post("/v1/shared/" + link).json()["token"]
+        return {"donor": {"Authorization": "Bearer " + token}}
+
+    a, b = guest(), guest()
+    assert client.get("/v1/work", headers=a["donor"]).status_code == 403
+    assert client.get("/v1/campaigns/" + two, headers=a["donor"]).status_code == 404
+    assert start(a, two, 300).status_code == 404
+    rows = client.get("/v1/campaigns", headers=a["donor"]).json()
+    assert len(rows) == 1 and "evidence" not in rows[0] and "room" not in rows[0]
+    key = str(uuid4())
+    iid = start(a, one, 100, key).json()["id"]
+    assert start(b, one, 100, key).json()["id"] != iid
+    assert confirm(a, iid)["status"] == "confirmed"
+    for other in (u, b):
+        path = "/v1/contributions/" + iid
+        for action in ["simulate", "refund", "decline"]:
+            assert (
+                client.post(path + "/" + action, headers=other["donor"]).status_code
+                == 404
+            )
+        assert client.get(path, headers=other["donor"]).status_code == 404
+        assert all(
+            r["id"] != iid
+            for r in client.get("/v1/dashboard", headers=other["donor"]).json()
+        )
+    assert client.post(url + "/revoke", headers=u["shelter"]).is_success
+    assert client.post("/v1/shared/" + link).status_code == 404
+    assert client.get("/v1/campaigns", headers=a["donor"]).status_code == 401
+
+
+def test_rules_under_contention():
+    u = room()
+    cid = publish(u)
+    policy = {
+        "budget": 5000,
+        "cap": 1000,
+        "campaign_cap": 750,
+        "ratio": 5000,
+        "category": "General",
+        "hours": 2,
+    }
+    assert client.post(
+        "/v1/sponsor/funds", headers=u["sponsor"], json=policy
+    ).is_success
+    pending = [start(u, cid, 1001).json() for _ in range(2)]
+    assert [x["estimate"] for x in pending] == [500, 500]
+    with ThreadPoolExecutor(2) as pool:
+        receipts = list(pool.map(lambda r: confirm(u, r["id"]), pending))
+    assert sorted(r["matched"] for r in receipts) == [250, 500]
+    assert start(u, cid, 100).json()["estimate"] == 0
+    assert client.post(
+        "/v1/contributions/" + receipts[0]["id"] + "/refund", headers=u["donor"]
+    ).is_success
+    assert start(u, cid, 1000).json()["estimate"] == receipts[0]["matched"]
+    other = room()
+    second = publish(other)
+    policy["category"] = "Food"
+    client.post(
+        "/v1/sponsor/funds", headers=other["sponsor"], json=policy
+    ).raise_for_status()
+    assert start(other, second, 1000).json()["estimate"] == 0
+
+
+def test_itemized_revision():
+    u = room()
+    case = {**draft, "milestones": [{"label": "Checkup", "amount": 4000}]}
+    path = "/v1/shelter/campaigns"
+    assert client.post(path, headers=u["shelter"], json=case).status_code == 422
+    case["milestones"].append({"label": "Care", "amount": 6000})
+    cid = client.post(path, headers=u["shelter"], json=case).json()["id"]
+    client.post(f"{path}/{cid}/submit", headers=u["shelter"]).raise_for_status()
+    client.post(
+        f"/v1/review/revisions/{cid}/decision",
+        headers=u["reviewer"],
+        json={"decision": "rejected", "reason": "Add details"},
+    ).raise_for_status()
+    assert client.post(f"{path}/{cid}/revise", headers=u["shelter"]).is_success
+    assert client.post(f"{path}/{cid}/revise", headers=u["shelter"]).status_code == 409
+    rows = client.get("/v1/work", headers=u["shelter"]).json()
+    assert rows[0]["parent_id"] == cid and rows[0]["milestones"] == case["milestones"]
+    assert rows[1]["status"] == "rejected" and rows[1]["reason"] == "Add details"

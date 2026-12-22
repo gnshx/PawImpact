@@ -7,7 +7,8 @@ from uuid import UUID, uuid4
 import psycopg
 from fastapi import Depends, FastAPI, Header, HTTPException
 from psycopg.rows import dict_row
-from pydantic import BaseModel, ConfigDict, Field
+from psycopg.types.json import Jsonb
+from pydantic import BaseModel, ConfigDict, Field, model_validator
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
 from .policy import LIMIT, diversify, rank
@@ -47,9 +48,13 @@ def digest(value):
 
 
 def actor(conn: DB, authorization: str = Header("")):
+    check(authorization.startswith("Bearer "), "Open a new demo", 401)
+    key = digest(authorization[7:])
     row = conn.execute(
-        "select room,role from actors where token=%s and expires>now()",
-        (digest(authorization.removeprefix("Bearer ")),),
+        """select room,role,null::uuid as supporter,null::uuid as scope from actors where token=%s and expires>now()
+        union all select c.room,'donor',u.id,c.id from supporters u join shares s on s.id=u.share
+        join campaigns c on c.id=s.campaign where u.token=%s and u.expires>now() and s.revoked is null""",
+        (key, key),
     ).fetchone()
     check(row, "Open a new demo", 401)
     return row
@@ -69,7 +74,7 @@ def live():
 
 @app.get("/health/ready")
 def ready(conn: DB):
-    conn.execute("select 1 from campaigns limit 0")
+    conn.execute("select 1 from published_cases, discrepancies, supporters limit 0")
     return live()
 
 
@@ -95,28 +100,81 @@ class Input(BaseModel):
     model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
 
 
+Category = Literal["Food", "Veterinary", "Shelter", "Transport", "General"]
+
+
+class Milestone(Input):
+    label: str = Field(min_length=2, max_length=80)
+    amount: Sen
+
+
 class Draft(Input):
+    beneficiary: str = Field(default="Demo shelter", min_length=2, max_length=80)
+    category: Category = "General"
+    story: str = Field(default="", max_length=1200)
+    days: int = Field(default=30, ge=1, le=90, strict=True)
+    milestones: list[Milestone] = Field(default_factory=list, max_length=10)
+
     animal: str = Field(min_length=1, max_length=60)
     species: Literal["Cat", "Dog"]
     purpose: str = Field(min_length=3, max_length=400)
     goal: Sen
     evidence: str = Field(min_length=5, max_length=500)
 
+    @model_validator(mode="after")
+    def balanced(self):
+        if self.milestones and sum(m.amount for m in self.milestones) != self.goal:
+            raise ValueError("Budget items must add up to the goal")
+        if (
+            any(not c.isprintable() and c not in "\n\t\r" for c in self.evidence)
+            or "<" in self.evidence
+        ):
+            raise ValueError("Use plain text estimates")
+        return self
+
+    def params(self):
+        return (
+            self.animal,
+            self.species,
+            self.purpose,
+            self.goal,
+            self.evidence,
+            self.beneficiary,
+            self.category,
+            self.story,
+            self.days,
+            Jsonb([m.model_dump() for m in self.milestones]),
+        )
+
 
 @app.post("/v1/shelter/campaigns")
 def create(data: Draft, conn: DB, user: Actor):
     require(user, "shelter")
     return conn.execute(
-        "insert into campaigns(room,animal,species,purpose,goal,evidence) values(%s,%s,%s,%s,%s,%s) returning id",
-        (user["room"], *data.model_dump().values()),
+        """insert into campaigns(room,animal,species,purpose,goal,evidence,beneficiary,category,story,days,milestones)
+    values(%s,%s,%s,%s,%s,%s,%s,%s,%s,%s,%s) returning id""",
+        (user["room"], *data.params()),
     ).fetchone()
+
+
+@app.post("/v1/shelter/campaigns/{cid}/revise")
+def revise(cid: UUID, conn: DB, user: Actor):
+    require(user, "shelter")
+    new = conn.execute(
+        """insert into campaigns(room,animal,species,purpose,goal,evidence,beneficiary,category,story,days,milestones,parent_id)
+    select room,animal,species,purpose,goal,evidence,beneficiary,category,story,days,milestones,id
+    from campaigns where id=%s and room=%s and status='rejected' on conflict do nothing returning id""",
+        (cid, user["room"]),
+    ).fetchone()
+    check(new, "No rejected case available for revision")
+    return new
 
 
 @app.get("/v1/work")
 def work(conn: DB, user: Actor):
     check(user["role"] in ["shelter", "reviewer"], "Private", 403)
     return conn.execute(
-        "select *,exists(select from paused where campaign=id) paused from campaigns where room=%s and (%s='shelter' or status='submitted') order by id",
+        "select c.*,exists(select from paused where campaign=c.id) paused, (select id from shares where campaign=c.id and revoked is null) share_id, (select id from campaigns where parent_id=c.id) revision_id, (select status from published_cases where id=c.id) availability from campaigns c where room=%s and (%s='shelter' or status='submitted') order by created desc",
         (user["room"], user["role"]),
     ).fetchall()
 
@@ -153,32 +211,62 @@ def review(cid: UUID, data: Decision, conn: DB, user: Actor):
 
 
 @app.get("/v1/campaigns")
-def discover(conn: DB, user: Actor, preference: str = "", mixed: bool = False):
+def discover(
+    conn: DB,
+    user: Actor,
+    preference: str = "",
+    mixed: bool = False,
+    offset: int = 0,
+    sort: Literal["recommended", "newest", "gap"] = "recommended",
+    q: str = "",
+    category: str = "",
+):
+    check(offset >= 0 and len(q) <= 120, "Invalid search", 422)
     rows = conn.execute(
-        """select id,animal,species,purpose,goal,raised,reviewed,(select updates from timeline where campaign=id) updates,
-    extract(day from now()-reviewed)::int age_days from campaigns
-    where room=%s and status='published' and raised<goal and not exists(select from paused where campaign=id)""",
-        (user["room"],),
+        """select * from published_cases where room=%s and status='published' and (%s::uuid is null or id=%s)
+    and (%s='' or category=%s) and strpos(lower(concat_ws(' ',animal,purpose,beneficiary)),lower(%s))>0""",
+        (user["room"], user["scope"], user["scope"], category, category, q),
     ).fetchall()
     for row in rows:
+        del row["room"]
         row["why"] = (
             "B2-v1 · "
             + ("Species preference, " if preference == row["species"] else "")
             + "remaining share and review recency"
         )
     ordered = sorted(rows, key=lambda r: rank(r, preference))
-    if mixed:
+    if sort != "recommended":
+        for row in rows:
+            row["why"] = (
+                "Newest review" if sort == "newest" else "Largest remaining goal"
+            )
+        ordered = sorted(
+            ordered,
+            key=lambda r: (
+                -(
+                    r["reviewed"].timestamp()
+                    if sort == "newest"
+                    else r["goal"] - r["raised"]
+                ),
+                r["id"],
+            ),
+        )
+    elif mixed:
         result = diversify(ordered)
         if result != ordered:
             result[4]["why"] = "B2-v1 · Included to show both species"
-        return result[:50]
-    return ordered[:50]
+        ordered = result
+    return ordered[offset : offset + 50]
 
 
 @app.post("/v1/demo/reset")
 def reset(conn: DB, user: Actor):
     require(user, "shelter")
     conn.execute("update actors set expires=now() where room=%s", (user["room"],))
+    conn.execute(
+        "update shares set revoked=now() where revoked is null and campaign in (select id from campaigns where room=%s)",
+        (user["room"],),
+    )
     return demo(conn)
 
 
@@ -190,14 +278,10 @@ class Edit(Draft):
 def edit(cid: UUID, data: Edit, conn: DB, user: Actor):
     require(user, "shelter")
     row = conn.execute(
-        """update campaigns set animal=%s,species=%s,purpose=%s,goal=%s,evidence=%s,version=version+1
+        """update campaigns set animal=%s,species=%s,purpose=%s,goal=%s,evidence=%s,beneficiary=%s,category=%s,story=%s,days=%s,milestones=%s,version=version+1
     where id=%s and room=%s and status='draft' and version=%s returning id,version""",
         (
-            data.animal,
-            data.species,
-            data.purpose,
-            data.goal,
-            data.evidence,
+            *data.params(),
             cid,
             user["room"],
             data.version,
@@ -220,9 +304,10 @@ def discard(cid: UUID, version: int, conn: DB, user: Actor):
 
 @app.get("/v1/campaigns/{cid}")
 def detail(cid: UUID, conn: DB, user: Actor):
+    check(user["scope"] in (None, cid), "Unavailable", 404)
     row = conn.execute(
-        "select id,animal,species,purpose,goal,raised,reviewed,(select updates from timeline where campaign=id) updates,status from campaigns where id=%s and room=%s and status='published'",
-        (cid, user["room"]),
+        "select * from published_cases where id=%s and room=%s", (cid, user["room"])
     ).fetchone()
     check(row, "Unavailable", 404)
+    del row["room"]
     return row

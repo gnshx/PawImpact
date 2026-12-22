@@ -1,4 +1,4 @@
-"""Local simulator. Each intent has one provider event ID and one donor per room."""
+"""Local simulator. Each intent has one provider event ID and a scoped donor owner."""
 
 import hmac
 import secrets
@@ -6,8 +6,9 @@ from typing import Annotated, Literal
 from uuid import UUID
 
 from fastapi import APIRouter, Header
+from pydantic import Field
 
-from .main import DB, Actor, Input, Sen, check, digest, require
+from .main import DB, Actor, Category, Input, Sen, check, digest, require
 from .policy import award
 
 router = APIRouter(prefix="/v1")
@@ -17,6 +18,10 @@ _key = secrets.token_bytes(32)
 class Fund(Input):
     budget: Sen
     cap: Sen
+    campaign_cap: Sen | None = None
+    ratio: Literal[2500, 5000, 10000] = 10000
+    category: Category | Literal["All"] = "All"
+    hours: int = Field(default=24, ge=1, le=24, strict=True)
 
 
 @router.post("/sponsor/funds")
@@ -24,8 +29,17 @@ def activate(data: Fund, conn: DB, user: Actor):
     require(user, "sponsor")
     check(data.cap <= data.budget, "Cap exceeds budget", 422)
     row = conn.execute(
-        "insert into funds(room,budget,available,cap) values(%s,%s,%s,%s) on conflict do nothing returning available",
-        (user["room"], data.budget, data.budget, data.cap),
+        "insert into funds(room,budget,available,cap,campaign_cap,ratio,category,expires) values(%s,%s,%s,%s,%s,%s,%s,now()+%s*interval '1 hour') on conflict do nothing returning available",
+        (
+            user["room"],
+            data.budget,
+            data.budget,
+            data.cap,
+            data.campaign_cap,
+            data.ratio,
+            data.category,
+            data.hours,
+        ),
     ).fetchone()
     check(row, "Fund already exists")
     return row
@@ -35,7 +49,8 @@ def activate(data: Fund, conn: DB, user: Actor):
 def summary(conn: DB, user: Actor):
     require(user, "sponsor")
     return conn.execute(
-        "select budget,available,cap,expires from funds where room=%s", (user["room"],)
+        "select budget,available,cap,expires,campaign_cap,ratio,category from funds where room=%s",
+        (user["room"],),
     ).fetchone()
 
 
@@ -46,20 +61,16 @@ class Gift(Input):
 
 
 def campaign(conn, room, cid):
-    row = conn.execute(
-        "select goal-raised gap,status from campaigns where room=%s and id=%s for update",
+    conn.execute(
+        "select id from campaigns where room=%s and id=%s for update", (room, cid)
+    )
+    return conn.execute(
+        "select id,category,goal-raised gap,status from published_cases where room=%s and id=%s",
         (room, cid),
     ).fetchone()
 
-    if (
-        row
-        and conn.execute("select 1 from paused where campaign=%s", (cid,)).fetchone()
-    ):
-        row["status"] = "paused"
-    return row
 
-
-def match(conn, room, amount, gap):
+def match(conn, room, amount, row):
     fund = conn.execute(
         "select * from funds where room=%s for update", (room,)
     ).fetchone()
@@ -68,12 +79,35 @@ def match(conn, room, amount, gap):
     active = conn.execute(
         "select clock_timestamp()<%s as active", (fund["expires"],)
     ).fetchone()["active"]
-    return award(amount, gap - amount, fund["available"], fund["cap"], active)
+    if fund["category"] not in ("All", row["category"]):
+        return 0
+    cap = fund["cap"]
+    if fund["campaign_cap"] is not None:
+        used = conn.execute(
+            "select coalesce(-sum(sen),0)::bigint used from journal where account='sponsor' and campaign=%s",
+            (row["id"],),
+        ).fetchone()["used"]
+        cap = min(cap, max(0, fund["campaign_cap"] - used))
+    return award(
+        amount * fund["ratio"] // 10000,
+        row["gap"] - amount,
+        fund["available"],
+        cap,
+        active,
+    )
+
+
+def owned(conn, user, iid):
+    item = conn.execute(
+        "select id from intents where id=%s and room=%s and supporter is not distinct from %s",
+        (iid, user["room"], user["supporter"]),
+    ).fetchone()
+    check(item, "Receipt unavailable", 404)
 
 
 def receipt(conn, room, iid):
     row = conn.execute(
-        """select id,status,amount,estimate,matched,campaign,expires from intents
+        """select id,status,amount,estimate,matched,campaign,expires,posted,(select created from refunds where intent=id) refunded_at from intents
     left join postings on intent=id where room=%s and id=%s""",
         (room, iid),
     ).fetchone()
@@ -87,13 +121,14 @@ def intent(
 ):
     require(user, "donor")
     room = user["room"]
+    check(user["scope"] in (None, data.campaign), "Campaign unavailable", 404)
     # Serialize idempotency even for requests naming different campaigns.
     conn.execute(
         "select 1 from actors where room=%s and role='donor' for update", (room,)
     )
     prior = conn.execute(
-        "select * from intents where room=%s and request_key=%s",
-        (room, idempotency_key),
+        "select * from intents where room=%s and request_key=%s and supporter is not distinct from %s",
+        (room, idempotency_key, user["supporter"]),
     ).fetchone()
     if prior:
         check(
@@ -106,10 +141,17 @@ def intent(
         row and row["status"] == "published" and row["gap"] >= data.amount,
         "Campaign unavailable or amount exceeds gap",
     )
-    estimate = match(conn, room, data.amount, row["gap"])
+    estimate = match(conn, room, data.amount, row)
     iid = conn.execute(
-        "insert into intents(room,campaign,request_key,amount,estimate) values(%s,%s,%s,%s,%s) returning id",
-        (room, data.campaign, idempotency_key, data.amount, estimate),
+        "insert into intents(room,campaign,request_key,amount,estimate,supporter) values(%s,%s,%s,%s,%s,%s) returning id",
+        (
+            room,
+            data.campaign,
+            idempotency_key,
+            data.amount,
+            estimate,
+            user["supporter"],
+        ),
     ).fetchone()["id"]
     return receipt(conn, room, iid)
 
@@ -117,6 +159,7 @@ def intent(
 @router.get("/contributions/{iid}")
 def get_receipt(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
+    owned(conn, user, iid)
     return receipt(conn, user["room"], iid)
 
 
@@ -150,10 +193,11 @@ def settle(conn, room, iid, amount, signature):
     state = "review"
     if (
         amount == item["amount"]
+        and row
         and row["status"] == "published"
         and row["gap"] >= amount
     ):
-        m = match(conn, room, amount, row["gap"])
+        m = match(conn, room, amount, row)
         if conn.execute(
             "select clock_timestamp()<%s ok", (item["expires"],)
         ).fetchone()["ok"]:
@@ -179,6 +223,7 @@ def settle(conn, room, iid, amount, signature):
 @router.post("/contributions/{iid}/simulate")
 def simulate(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
+    owned(conn, user, iid)
     room = user["room"]
     amount = receipt(conn, room, iid)["amount"]
     return settle(conn, room, iid, amount, sign(f"{iid}:MYR:{amount}"))
@@ -187,6 +232,7 @@ def simulate(iid: UUID, conn: DB, user: Actor):
 @router.post("/contributions/{iid}/refund")
 def refund(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
+    owned(conn, user, iid)
     room = user["room"]
     item = conn.execute(
         """select campaign,status,direct,matched from intents left join postings on intent=id
@@ -215,6 +261,7 @@ def refund(iid: UUID, conn: DB, user: Actor):
 @router.post("/contributions/{iid}/decline")
 def decline(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
+    owned(conn, user, iid)
     room = user["room"]
     item = conn.execute(
         "select status from intents where room=%s and id=%s for update", (room, iid)
