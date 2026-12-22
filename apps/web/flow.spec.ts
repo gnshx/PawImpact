@@ -149,6 +149,9 @@ test("Shared donor link, photo, itemization and private receipts", async ({
   await page.getByLabel("Optional cap").fill("4");
   await click("Activate simulated fund");
   await click("Shelter");
+  const filter = page.getByLabel(/Only open cases with zero net funding/);
+  await expect(page.getByText(/zero net funding .1./)).toBeVisible();
+  await filter.check();
   await click("Create donor link");
   const url = await page.getByLabel("Donor link", { exact: true }).inputValue();
   const guest = await browser.newPage({
@@ -173,6 +176,12 @@ test("Shared donor link, photo, itemization and private receipts", async ({
   await expect(other.getByText(/Contribution history/)).toHaveCount(0);
   await click("Shelter");
   await expect(page.getByText(/RM 24.00 confirmed/)).toBeVisible();
+  await filter.check();
+  await expect(
+    page.getByText("No open cases with zero net funding.", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByText("Export campaigns CSV")).toHaveCount(0);
+  await filter.uncheck();
   await click("Revoke link");
   await expect(page.getByText("Donor link revoked.")).toBeVisible();
   await guest.reload();

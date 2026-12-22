@@ -125,6 +125,7 @@ function Amount({
 let joining: Promise<{ token: string; campaign: string }> | undefined;
 let creating: Promise<Keys> | undefined;
 export default function Page() {
+  const [unfundedOnly, setUnfundedOnly] = useState(false);
   const [guest, setGuest] = useState(""),
     [sort, setSort] = useState("recommended"),
     [filter, setFilter] = useState("All");
@@ -243,6 +244,7 @@ export default function Page() {
     setSearch("");
     setSort("recommended");
     setFilter("All");
+    setUnfundedOnly(false);
     setItems([]);
     setIssues([]);
     setAudit([]);
@@ -309,6 +311,7 @@ export default function Page() {
         editing ? "PATCH" : "POST",
       );
       setEditing(undefined);
+      setUnfundedOnly(false);
       bump((n) => n + 1);
       await load(keys!, "shelter");
       setNotice("Draft saved. Check the estimate and submit below.");
@@ -353,8 +356,11 @@ export default function Page() {
     }
     go("donor");
   }
+  const unfunded = (c: Case) =>
+    c.availability === "published" && c.raised === 0;
   const visible = rows.filter(
     (c) =>
+      (!unfundedOnly || unfunded(c)) &&
       (filter === "All" || filter === c.category) &&
       (c.animal + " " + c.purpose + " " + c.beneficiary)
         .toLowerCase()
@@ -539,7 +545,22 @@ export default function Page() {
                 )}
               </form>
               <h2>Your campaigns</h2>
-              {rows.length > 0 && (
+              <label>
+                <input
+                  type="checkbox"
+                  checked={unfundedOnly}
+                  onChange={(e) => setUnfundedOnly(e.target.checked)}
+                />{" "}
+                Only open cases with zero net funding (
+                {rows.filter(unfunded).length})
+              </label>
+              {unfundedOnly && (
+                <p>
+                  Includes fully refunded cases. Pending contributions do not
+                  count. The CSV includes only the cases shown.
+                </p>
+              )}
+              {visible.length > 0 && (
                 <button
                   className="back"
                   onClick={() => {
@@ -553,7 +574,7 @@ export default function Page() {
                         "Goal (sen)",
                         "Raised (sen)",
                       ],
-                      ...rows.map((c) => [
+                      ...visible.map((c) => [
                         c.id,
                         c.animal,
                         c.beneficiary,
@@ -805,7 +826,9 @@ export default function Page() {
                     : "No open campaigns yet. Save a case in Shelter, submit it, then approve it in Review."
                   : role === "reviewer"
                     ? "No estimates waiting for review."
-                    : "No drafts yet."}
+                    : unfundedOnly
+                      ? "No open cases with zero net funding."
+                      : "No drafts yet."}
               </article>
             )}
           <div className="grid">

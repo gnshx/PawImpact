@@ -3,6 +3,7 @@
 
 [Results](docs/research.md) · [Notebook](ml/allocation.ipynb) · [Staging and recovery](docs/operations.md) · [Release status](docs/phases.md)
 [GPU training results](docs/gpu-study.md) · [Reproducible CUDA notebook](ml/gpu-study.ipynb)
+[Animal fundraising study](docs/animal-forecast.md) · [Aggregate metrics](docs/animal-forecast.json)
 
 
 Independent animal welfare fundraising sandbox. Synthetic cases only. No partner integration, disbursements or live payments.
