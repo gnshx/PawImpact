@@ -71,3 +71,23 @@ def widget(link: UUID, conn: DB):
         status_code=200 if row else 404,
         headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"},
     )
+
+
+@router.post("/community")
+def community(links: list[UUID], conn: DB):
+    """Resolve only explicit share capabilities. Keep them out of query logs."""
+    check(0 < len(links) <= 10, "Choose one to ten links")
+    return conn.execute(
+        """select s.id,c.animal,c.goal,c.raised,c.status,
+        exists(select 1 from intents i join postings p on p.intent=i.id
+          left join refunds r on r.intent=i.id
+          where i.campaign=c.id and p.matched>0 and r.intent is null) matched,
+        coalesce(c.status='published' and c.deadline>now() and f.available>0
+        and f.expires>now() and f.category in ('All',c.category),false) eligible
+        from shares s join published_cases c on s.campaign=c.id
+        join actors a on a.room=c.room and a.role='shelter'
+        left join funds f on f.room=c.room
+        where s.id=any(%s::uuid[]) and s.revoked is null and a.expires>now()
+        order by s.id""",
+        (links,),
+    ).fetchall()

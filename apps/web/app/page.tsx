@@ -1,4 +1,12 @@
 "use client";
+import {
+  Community,
+  CommunityLink,
+  Advice,
+  DraftTools,
+  Journey,
+  Reports,
+} from "./Tools";
 import { Lab } from "./Lab";
 import { useEffect, useState, FormEvent } from "react";
 import {
@@ -227,9 +235,14 @@ export default function Page() {
     select(row);
     setReceipt(result);
   }
+  const [community, setCommunity] = useState("");
   useEffect(() => {
     const reload = () => location.reload();
     window.addEventListener("hashchange", reload);
+    if (!standalone && location.hash.startsWith("#community=")) {
+      setCommunity(location.hash.slice(11) || "invalid");
+      return () => window.removeEventListener("hashchange", reload);
+    }
     const link =
       !standalone && location.hash.startsWith("#share=")
         ? location.hash.slice(7) || "invalid"
@@ -397,6 +410,13 @@ export default function Page() {
     }
     go("donor");
   }
+  if (community)
+    return (
+      <Community
+        links={community}
+        resolve={(ids) => api("community", undefined, ids)}
+      />
+    );
   const unfunded = (c: Case) =>
     c.availability === "published" && c.raised === 0;
   const visible = rows.filter(
@@ -563,6 +583,7 @@ export default function Page() {
                   value={editing ? (editing.goal / 100).toFixed(2) : "100"}
                 />
                 <Budget initial={editing?.milestones} />
+                <DraftTools />
                 <label>
                   Private estimate · fictional text only
                   <textarea
@@ -589,6 +610,10 @@ export default function Page() {
                 )}
               </form>
               <h2>Your campaigns</h2>
+              {!standalone && <CommunityLink rows={visible} />}
+              {!standalone && (
+                <Reports load={() => api("insights", keys!.shelter)} />
+              )}
               <label>
                 <input
                   type="checkbox"
@@ -689,6 +714,9 @@ export default function Page() {
           {role === "sponsor" && (
             <>
               <h1>Matching fund</h1>
+              {!standalone && (
+                <Reports sponsor load={() => api("insights", keys!.sponsor)} />
+              )}
               {!standalone && (
                 <Lab
                   simulate={(body) => api("sponsor/lab", keys!.sponsor, body)}
@@ -950,6 +978,12 @@ export default function Page() {
                     </p>
                   ))}
                   <p>{c.purpose}</p>
+                  {role === "donor" && selected && !receipt && (
+                    <Journey c={c} />
+                  )}
+                  {role === "shelter" && c.status === "draft" && (
+                    <Advice c={c} />
+                  )}
                   {c.paused && <p>Paused for review</p>}
                   {c.updates?.map((update, i) => (
                     <p key={i}>
@@ -963,6 +997,14 @@ export default function Page() {
                     <Message
                       id={c.id}
                       shelter={role === "shelter"}
+                      summary={
+                        money(c.raised) +
+                        " confirmed toward " +
+                        money(c.goal) +
+                        ". Remaining need is " +
+                        money(c.goal - c.raised) +
+                        ". This is a funding update only."
+                      }
                       write={write}
                     />
                   )}

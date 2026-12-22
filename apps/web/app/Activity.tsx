@@ -173,10 +173,12 @@ export function Activity({
 export function Message({
   id,
   shelter,
+  summary,
   write,
 }: {
   id: string;
   shelter: boolean;
+  summary: string;
   write: Write;
 }) {
   return (
@@ -199,6 +201,26 @@ export function Message({
           {shelter ? "Factual update" : "Private report"}
           <textarea name="body" minLength={5} required maxLength={400} />
         </label>
+        {shelter && (
+          <button
+            type="button"
+            className="back"
+            onClick={(e) => {
+              const f = e.currentTarget.form!.elements.namedItem(
+                "body",
+              ) as HTMLTextAreaElement;
+              if (
+                !f.value ||
+                confirm("Replace your text with the current ledger summary?")
+              ) {
+                f.value = summary;
+                f.focus();
+              }
+            }}
+          >
+            Draft funding update
+          </button>
+        )}
         <button>Send to reviewer</button>
       </form>
     </details>

@@ -1,0 +1,489 @@
+import { useEffect, useState } from "react";
+
+const money = (n: number) => "RM " + (n / 100).toFixed(2);
+type Line = { amount: number; label: string };
+type Summary = {
+  id: string;
+  animal: string;
+  weekly: number;
+  sponsor_weekly: number;
+  matched: number;
+  matched_gifts: number;
+  measured: string;
+  deadline: string;
+  status: string;
+  last_gift?: string;
+  reviewed: string;
+  goal: number;
+  raised: number;
+  update_count: number;
+  milestones: Line[];
+};
+function nextItem(c: Summary) {
+  let paid = c.raised;
+  for (const line of c.milestones) {
+    paid -= line.amount;
+    if (paid < 0) return line.label + " · " + money(-paid) + " still needed";
+  }
+  return c.raised === c.goal ? "Funding goal reached" : "No item breakdown";
+}
+export function Reports({
+  load,
+  sponsor = false,
+}: {
+  load: () => Promise<Summary[]>;
+  sponsor?: boolean;
+}) {
+  const [rows, setRows] = useState<Summary[]>(),
+    [busy, setBusy] = useState(false),
+    [error, setError] = useState(false);
+  const total =
+    rows?.reduce((a, r) => a + (sponsor ? r.sponsor_weekly : r.weekly), 0) ?? 0;
+  const matched = rows?.filter((c) => c.matched_gifts > 0).length ?? 0;
+  return (
+    <details className="reports">
+      <summary>
+        {sponsor
+          ? "Sponsor impact report"
+          : "Weekly progress and attention report"}
+      </summary>
+      <p>
+        Rolling seven days · Confirmed simulations less refunds. Exercises last
+        up to 24 hours, so this covers only the available history.
+      </p>
+      <button
+        disabled={busy}
+        onClick={async () => {
+          setBusy(true);
+          setError(false);
+          try {
+            setRows(await load());
+          } catch {
+            setError(true);
+          } finally {
+            setBusy(false);
+          }
+        }}
+      >
+        {busy ? "Reading ledger…" : "Generate report"}
+      </button>
+      {error && <p role="alert">Report unavailable. Retry when connected.</p>}
+      {rows &&
+        (rows.length === 0 ? (
+          <p>Publish a case first.</p>
+        ) : (
+          <>
+            <h3>
+              {money(total)} net {sponsor ? "sponsor matches" : "funding"}
+            </h3>
+            <p>
+              As of {new Date(rows[0].measured).toLocaleString()} · {matched}{" "}
+              cases with active matched gifts. Financial progress only. No care
+              outcome is inferred.
+            </p>
+            {rows.map((c) => {
+              const near =
+                Date.parse(c.deadline) - Date.parse(c.measured) <= 86400000;
+              const quiet =
+                Date.parse(c.measured) -
+                  Date.parse(c.last_gift || c.reviewed) >=
+                12 * 3600000;
+              return (
+                <article key={c.id}>
+                  <b>
+                    {c.animal} · {c.status}
+                  </b>
+                  <p>
+                    {sponsor
+                      ? money(c.matched) +
+                        " matched on " +
+                        c.matched_gifts +
+                        " confirmed gifts"
+                      : money(c.raised) + " confirmed of " + money(c.goal)}{" "}
+                    · {money(sponsor ? c.sponsor_weekly : c.weekly)} net this
+                    week
+                  </p>
+                  <p>Next item in budget order · {nextItem(c)}</p>
+                  {!sponsor && c.status === "published" && (
+                    <ul>
+                      {near && (
+                        <li>
+                          Deadline within a day. Verify the remaining need.
+                        </li>
+                      )}
+                      {quiet && (
+                        <li>
+                          No active gift in 12 hours. Review your outreach plan.
+                        </li>
+                      )}
+                      {c.raised < c.goal / 4 && (
+                        <li>
+                          Over 75% remains. Explain what the next item covers.
+                        </li>
+                      )}
+                      {!c.update_count && (
+                        <li>
+                          No published update. Share verified progress when
+                          available.
+                        </li>
+                      )}
+                    </ul>
+                  )}
+                  <small>Source · approved case {c.id} and net postings</small>
+                </article>
+              );
+            })}
+            <button
+              onClick={() => {
+                const text = rows
+                  .map((c) =>
+                    [
+                      c.animal,
+                      c.id,
+                      c.measured,
+                      money(sponsor ? c.sponsor_weekly : c.weekly),
+                      nextItem(c),
+                    ].join(" · "),
+                  )
+                  .join("\n");
+                const a = document.createElement("a");
+                a.href = URL.createObjectURL(
+                  new Blob(
+                    [
+                      "PawImpact · simulated seven-day " +
+                        (sponsor ? "matching" : "funding") +
+                        " report, net of refunds\n" +
+                        text,
+                    ],
+                    { type: "text/plain" },
+                  ),
+                );
+                a.download = "pawimpact-report.txt";
+                a.click();
+                setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+              }}
+            >
+              Download report
+            </button>
+          </>
+        ))}
+    </details>
+  );
+}
+type TranslatorAPI = {
+  availability: (pair: {
+    sourceLanguage: string;
+    targetLanguage: string;
+  }) => Promise<string>;
+  create: (pair: {
+    sourceLanguage: string;
+    targetLanguage: string;
+  }) => Promise<{
+    translate: (s: string) => Promise<string>;
+    destroy: () => void;
+  }>;
+};
+export function DraftTools() {
+  const [text, set] = useState(""),
+    [note, notify] = useState(""),
+    [lang, language] = useState("en");
+  return (
+    <details className="reports">
+      <summary>Shelter Copilot · draft from facts</summary>
+      <p>
+        Uses the animal name, beneficiary, care plan and funding goal. Check
+        every claim before saving. Estimates stay out of the draft.
+      </p>
+      <label>
+        Draft language
+        <select
+          value={lang}
+          onChange={(e) => {
+            language(e.target.value);
+            set("");
+            notify("");
+          }}
+        >
+          <option value="en">English</option>
+          <option value="ms">Bahasa Melayu</option>
+        </select>
+      </label>
+      <button
+        className="back"
+        type="button"
+        onClick={async (e) => {
+          const f = new FormData(e.currentTarget.form!);
+          const field = (k: string) => String(f.get(k) || "").trim();
+          const a = field("animal"),
+            org = field("beneficiary"),
+            purpose = field("purpose"),
+            goal = field("goal");
+          if (
+            !a ||
+            !org ||
+            purpose.length < 3 ||
+            !Number.isFinite(Number(goal)) ||
+            Number(goal) <= 0
+          ) {
+            set("");
+            notify(
+              "Supply an animal, beneficiary, plan and positive goal first.",
+            );
+            return;
+          }
+          const draft =
+            org + " is seeking RM " + goal + " for " + a + ". " + purpose;
+          set(draft);
+          notify(
+            "Draft based on form fields. If available, add a clear, recent rights-cleared photo with an accurate description.",
+          );
+          if (lang === "ms") {
+            set(
+              org +
+                " memerlukan RM " +
+                goal +
+                " untuk " +
+                a +
+                ". Pelan penjagaan (teks asal) · " +
+                purpose,
+            );
+            notify(
+              "Malay summary with the original care plan. Full translation requires an installed on-device English–Malay model.",
+            );
+            try {
+              const translator = (
+                  window as Window & { Translator?: TranslatorAPI }
+                ).Translator,
+                pair = { sourceLanguage: "en", targetLanguage: "ms" };
+              if (
+                translator &&
+                (await translator.availability(pair)) === "available"
+              ) {
+                const model = await translator.create(pair);
+                try {
+                  set(await model.translate(draft));
+                  notify(
+                    "On-device translation from the English draft. Verify names, meaning and amounts.",
+                  );
+                } finally {
+                  model.destroy();
+                }
+              }
+            } catch {
+              notify(
+                "Translation unavailable. The original care plan is preserved.",
+              );
+            }
+          }
+        }}
+      >
+        Prepare draft
+      </button>
+      <p role="status">{note}</p>
+      {text && (
+        <>
+          <p lang={lang}>{text}</p>
+          <button
+            type="button"
+            onClick={(e) => {
+              const box = e.currentTarget.form!.elements.namedItem(
+                "story",
+              ) as HTMLTextAreaElement;
+              if (
+                !box.value ||
+                confirm("Replace your current rescue story with this draft?")
+              ) {
+                box.value = text;
+                box.focus();
+              }
+            }}
+          >
+            Use as editable story
+          </button>
+        </>
+      )}
+    </details>
+  );
+}
+
+type Profile = {
+  id: string;
+  animal: string;
+  goal: number;
+  raised: number;
+  reviewed: string;
+  updates?: { text: string; date: string }[];
+  photo_alt?: string;
+  purpose: string;
+  share_id?: string;
+};
+export function Journey({ c }: { c: Profile }) {
+  const key = "follow:" + c.id;
+  const [seen, setSeen] = useState<string | null>(null);
+  useEffect(() => setSeen(sessionStorage.getItem(key)), [key]);
+  const latest = c.updates?.[0]?.date || c.reviewed;
+  return (
+    <section className="reports">
+      <strong>Rescue journey</strong>
+      <p>
+        Approved {new Date(c.reviewed).toLocaleDateString()} ·{" "}
+        {c.updates?.length || 0} published updates
+      </p>
+      {seen && latest !== seen && (
+        <p role="status">New update since you last checked.</p>
+      )}
+      <button
+        className="back"
+        onClick={() => {
+          if (seen) {
+            sessionStorage.removeItem(key);
+            setSeen(null);
+          } else {
+            sessionStorage.setItem(key, latest);
+            setSeen(latest);
+          }
+        }}
+      >
+        {seen ? "Unfollow" : "Follow in this tab"}
+      </button>
+      {seen && (
+        <small>
+          Reopen this case to check for new updates. No emails or tracking.
+        </small>
+      )}
+      {seen && latest !== seen && (
+        <button
+          onClick={() => {
+            sessionStorage.setItem(key, latest);
+            setSeen(latest);
+          }}
+        >
+          Mark read
+        </button>
+      )}
+    </section>
+  );
+}
+export function Advice({ c }: { c: Profile }) {
+  return (
+    <details>
+      <summary>Review preparation</summary>
+      <p>
+        {c.photo_alt
+          ? "Check the image against its description · " + c.photo_alt
+          : "No photo attached. Consider a well-lit image without private details."}
+      </p>
+      <p>
+        {c.purpose.length < 40
+          ? "Your plan is short. Add a verified quantity or duration if known."
+          : "Check quantities, cost and timeframe against your estimate."}
+      </p>
+      <small>
+        Based on the plan length and photo description. Image contents have not
+        been assessed.
+      </small>
+    </details>
+  );
+}
+
+type Card = {
+  id: string;
+  animal: string;
+  goal: number;
+  raised: number;
+  matched: boolean;
+  eligible: boolean;
+};
+export function CommunityLink({
+  rows,
+}: {
+  rows: { share_id?: string; animal: string }[];
+}) {
+  const shared = rows.filter((c) => c.share_id).slice(0, 10);
+  if (!shared.length) return null;
+  const url =
+    location.origin + "/#community=" + shared.map((c) => c.share_id).join(",");
+  return (
+    <details className="lab">
+      <summary>Share community page</summary>
+      <p>
+        Anyone with this link can open the donor cards for{" "}
+        {shared.map((c) => c.animal).join(", ")}. Includes up to ten links in
+        this view. Revoke individual links to remove their cards on refresh.
+      </p>
+      <label>
+        Community link
+        <input readOnly value={url} onFocus={(e) => e.target.select()} />
+      </label>
+      <a href={url} target="_blank" rel="noopener">
+        Open community page
+      </a>
+    </details>
+  );
+}
+
+export function Community({
+  links,
+  resolve,
+}: {
+  links: string;
+  resolve: (ids: string[]) => Promise<Card[]>;
+}) {
+  const [cards, setCards] = useState<Card[]>([]);
+  const [state, setState] = useState("Loading…");
+  async function refresh() {
+    setState("Loading…");
+    setCards([]);
+    try {
+      const ids = links.split(",");
+      if (ids.length > 10 || ids.some((id) => !/^([a-f0-9-]{36})$/i.test(id)))
+        throw Error();
+      const data = await resolve(ids);
+      setCards(data);
+      setState(data.length ? "" : "No active links.");
+    } catch {
+      setState("Unable to load this community page. Check the shared link.");
+    }
+  }
+  useEffect(() => {
+    void refresh();
+  }, [links]);
+  return (
+    <main>
+      <h1>Community sponsor challenge</h1>
+      <p>
+        Simulation only. Aim for one confirmed sponsor match per listed case.
+        Existing matches count. Refunded gifts do not count. No additional bonus
+        is awarded.
+      </p>
+      <p role="status">
+        {state ||
+          cards.filter((c) => c.matched).length +
+            " of " +
+            cards.length +
+            " cases matched"}
+      </p>
+      <button disabled={state === "Loading…"} onClick={refresh}>
+        Refresh challenge
+      </button>
+      {cards.map((c) => (
+        <article key={c.id}>
+          <h2>{c.animal}</h2>
+          <p>
+            {money(c.raised)} of {money(c.goal)} confirmed
+          </p>
+          <p>
+            {c.matched
+              ? "Match confirmed"
+              : c.eligible
+                ? "Sponsor funds available subject to checkout"
+                : "No active match available"}
+          </p>
+          <a href={"/#share=" + c.id} target="_blank" rel="noopener">
+            Open {c.animal}’s donor card
+          </a>
+        </article>
+      ))}
+    </main>
+  );
+}

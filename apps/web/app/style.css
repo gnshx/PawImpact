@@ -337,3 +337,18 @@ article,
 .lab article h2 {
   font-size: 24px;
 }
+.reports {
+  border: 1px solid #d2e0ce;
+  background: #f2f6ee;
+  padding: 16px;
+  margin-block: 14px;
+  border-radius: 16px;
+  overflow-wrap: anywhere;
+}
+.reports summary {
+  font-weight: 650;
+  color: #18472e;
+}
+.reports article {
+  margin: 12px 0;
+}

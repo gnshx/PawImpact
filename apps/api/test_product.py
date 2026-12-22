@@ -197,3 +197,39 @@ def test_widget():
     }
     client.post(path + "/revoke", headers=u["shelter"]).raise_for_status()
     assert client.get(endpoint).status_code == 404
+
+
+def test_insights():
+    u = room()
+    cid = publish(u)
+    path = "/v1/insights"
+    assert client.get(path, headers=u["donor"]).status_code == 403
+    assert client.get(path, headers=room()["shelter"]).json() == []
+    client.post(
+        "/v1/sponsor/funds", headers=u["sponsor"], json={"budget": 5000, "cap": 1000}
+    ).raise_for_status()
+    a = start(u, cid, 2000).json()["id"]
+    confirm(u, a)
+    confirm(u, a)
+    row = client.get(path, headers=u["sponsor"]).json()[0]
+    assert (row["weekly"], row["matched_gifts"], row["sponsor_weekly"]) == (
+        3000,
+        1,
+        1000,
+    )
+    assert "evidence" not in row
+    link = client.post(
+        f"/v1/shelter/campaigns/{cid}/share", headers=u["shelter"]
+    ).json()["id"]
+    cards = client.post("/v1/community", json=[link, link]).json()
+    assert len(cards) == 1 and cards[0]["matched"] and cards[0]["raised"] == 3000
+    client.post(
+        "/v1/contributions/" + a + "/refund", headers=u["donor"]
+    ).raise_for_status()
+    row = client.get(path, headers=u["shelter"]).json()[0]
+    assert row["weekly"] == row["matched_gifts"] == row["sponsor_weekly"] == 0
+    assert not client.post("/v1/community", json=[link]).json()[0]["matched"]
+    client.post(
+        f"/v1/shelter/campaigns/{cid}/revoke", headers=u["shelter"]
+    ).raise_for_status()
+    assert client.post("/v1/community", json=[link]).json() == []

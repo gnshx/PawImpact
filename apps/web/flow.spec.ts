@@ -154,6 +154,8 @@ test("Shared donor link, photo, itemization and private receipts", async ({
   await filter.check();
   await click("Create donor link");
   const url = await page.getByLabel("Donor link", { exact: true }).inputValue();
+  await page.getByText("Share community page").click();
+  const communityUrl = await page.getByLabel("Community link").inputValue();
   const guest = await browser.newPage({
     viewport: { width: 360, height: 800 },
   });
@@ -182,8 +184,12 @@ test("Shared donor link, photo, itemization and private receipts", async ({
   ).toBeVisible();
   await expect(page.getByText("Export campaigns CSV")).toHaveCount(0);
   await filter.uncheck();
+  await other.goto(communityUrl);
+  await expect(other.getByText("1 of 1 cases matched")).toBeVisible();
   await click("Revoke link");
   await expect(page.getByText("Donor link revoked.")).toBeVisible();
+  await other.getByText("Refresh challenge").click();
+  await expect(other.getByText("No active links.")).toBeVisible();
   await guest.reload();
   await expect(guest.getByText(/link is unavailable/)).toBeVisible();
   await guest.close();
