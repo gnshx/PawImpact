@@ -48,3 +48,26 @@ def join(link: UUID, conn: DB):
     ).fetchone()
     check(row, "This link is unavailable or expired.", 404)
     return {**row, "token": token}
+
+
+@router.get("/widget/{link}")
+def widget(link: UUID, conn: DB):
+    """No identifiers, capabilities, personal details or evidence in response."""
+    from fastapi.encoders import jsonable_encoder
+    from fastapi.responses import JSONResponse
+
+    row = conn.execute(
+        """select c.animal,c.goal,c.raised,c.status,c.deadline,
+        case when f.available>0 and f.expires>now() and f.category in ('All',c.category)
+        then f.ratio else 0 end ratio
+        from shares s join published_cases c on s.campaign=c.id
+        join actors a on a.room=c.room and a.role='shelter'
+        left join funds f on f.room=c.room
+        where s.id=%s and s.revoked is null and a.expires>now()""",
+        (link,),
+    ).fetchone()
+    return JSONResponse(
+        jsonable_encoder(row),
+        status_code=200 if row else 404,
+        headers={"Access-Control-Allow-Origin": "*", "Cache-Control": "no-store"},
+    )

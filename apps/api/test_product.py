@@ -177,3 +177,23 @@ def test_return_and_worker():
     ]
     assert client.get("/v1/review/audit", headers=u["donor"]).status_code == 403
     assert not client.get("/v1/review/audit", headers=room()["reviewer"]).json()
+
+
+def test_widget():
+    u = room()
+    cid = publish(u)
+    path = "/v1/shelter/campaigns/" + cid
+    link = client.post(path + "/share", headers=u["shelter"]).json()["id"]
+    endpoint = "/v1/widget/" + link
+    response = client.get(endpoint)
+    assert response.headers["cache-control"] == "no-store"
+    assert set(response.json()) == {
+        "animal",
+        "goal",
+        "raised",
+        "status",
+        "deadline",
+        "ratio",
+    }
+    client.post(path + "/revoke", headers=u["shelter"]).raise_for_status()
+    assert client.get(endpoint).status_code == 404

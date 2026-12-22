@@ -10,3 +10,12 @@ test-results/
 *.tsbuildinfo
 next-env.d.ts
 .next-stage/
+
+.next-browser/
+apps/web/out/
+.vercel/
+
+.env.*
+!.env.example
+.neon/
+.neon

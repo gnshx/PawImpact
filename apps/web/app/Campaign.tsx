@@ -165,6 +165,26 @@ export function LinkPanel({ id, revoke }: { id: string; revoke: () => void }) {
         Anyone with this link can simulate a contribution until expiry or
         revocation. Local links work on this computer only.
       </p>
+      <details>
+        <summary>Embed campaign widget</summary>
+        <label>
+          HTML for a trusted sandbox page
+          <textarea
+            readOnly
+            value={
+              '<script defer src="' +
+              location.origin +
+              '/pawimpact.js"></script>\n<pawimpact-campaign campaign-id="' +
+              id +
+              '" currency="MYR" theme="light"></pawimpact-campaign>'
+            }
+          />
+        </label>
+        <p>
+          Embedding makes this link accessible to every page visitor. Revocation
+          stops future reads.
+        </p>
+      </details>
       <a href={url} target="_blank" rel="noopener noreferrer">
         Open as donor
       </a>{" "}

@@ -12,6 +12,7 @@ import { Activity, Message } from "./Activity";
 import { Picture, LinkPanel, Category, Budget, terms } from "./Campaign";
 import Companions from "./Companions";
 
+const standalone = process.env.NEXT_PUBLIC_BROWSER_DEMO === "1";
 const roles = {
   donor: "Discover",
   shelter: "Shelter",
@@ -86,6 +87,8 @@ async function api(
   key?: string,
   method?: string,
 ) {
+  if (standalone)
+    return (await import("./browser")).simulate(path, token, data, key, method);
   const response = await fetch("/v1/" + path, {
     method: method ?? (data ? "POST" : "GET"),
     cache: "no-store",
@@ -217,9 +220,10 @@ export default function Page() {
   useEffect(() => {
     const reload = () => location.reload();
     window.addEventListener("hashchange", reload);
-    const link = location.hash.startsWith("#share=")
-      ? location.hash.slice(7) || "invalid"
-      : "";
+    const link =
+      !standalone && location.hash.startsWith("#share=")
+        ? location.hash.slice(7) || "invalid"
+        : "";
     setGuest(link);
     run(async () => {
       let k: Keys;
@@ -286,15 +290,13 @@ export default function Page() {
       delete body.weight;
       delete body.partial;
       delete body.minimum;
-      const milestones = fields
-        .getAll("line")
-        .map((label, i) => ({
-          label,
-          amount: sen(fields.getAll("cost")[i]),
-          weight: Number(fields.getAll("weight")[i]),
-          minimum: sen(fields.getAll("minimum")[i]),
-          partial: fields.getAll("partial")[i] === "yes",
-        }));
+      const milestones = fields.getAll("line").map((label, i) => ({
+        label,
+        amount: sen(fields.getAll("cost")[i]),
+        weight: Number(fields.getAll("weight")[i]),
+        minimum: sen(fields.getAll("minimum")[i]),
+        partial: fields.getAll("partial")[i] === "yes",
+      }));
       if (
         milestones.length &&
         milestones.reduce((n, m) => n + m.amount, 0) !== sen(fields.get("goal"))
@@ -304,20 +306,27 @@ export default function Page() {
       if (file instanceof File && file.name) {
         if (file.size > 2000 || !file.name.toLowerCase().endsWith(".txt"))
           throw Error("Use a .txt estimate under 2,001 bytes.");
-        const headers = { Authorization: "Bearer " + keys!.shelter };
-        const response = await fetch("/v1/assets/uploads", {
-          method: "POST",
-          headers: { ...headers, "Content-Type": "text/plain" },
-          body: file,
-        });
-        if (!response.ok)
-          throw Error("Estimate rejected. Use 5–500 plain text characters.");
-        const stored = await fetch("/v1/assets/" + (await response.json()).id, {
-          headers,
-          cache: "no-store",
-        });
-        if (!stored.ok) throw Error("Estimate expired.");
-        body.evidence = await stored.text();
+        if (standalone) {
+          body.evidence = await file.text();
+        } else {
+          const headers = { Authorization: "Bearer " + keys!.shelter };
+          const response = await fetch("/v1/assets/uploads", {
+            method: "POST",
+            headers: { ...headers, "Content-Type": "text/plain" },
+            body: file,
+          });
+          if (!response.ok)
+            throw Error("Estimate rejected. Use 5–500 plain text characters.");
+          const stored = await fetch(
+            "/v1/assets/" + (await response.json()).id,
+            {
+              headers,
+              cache: "no-store",
+            },
+          );
+          if (!stored.ok) throw Error("Estimate expired.");
+          body.evidence = await stored.text();
+        }
       }
       await api(
         "shelter/campaigns" + (editing ? "/" + editing.id + "/draft" : ""),
@@ -434,7 +443,10 @@ export default function Page() {
       </header>
       <main>
         <aside>
-          Independent sandbox · Synthetic cases only · No real money or fees
+          {standalone
+            ? "Browser demo · All roles share this tab · Data stays in this tab"
+            : "Independent sandbox"}{" "}
+          · Synthetic cases only · No real money or fees
         </aside>
         {role === "donor" && !guest && !selected && (
           <section className="hero">
@@ -749,11 +761,13 @@ export default function Page() {
                             keys!.sponsor,
                             terms(f, sen),
                           )),
-                          ...(await api(
-                            "sponsor/milestones",
-                            keys!.sponsor,
-                            terms(f, sen),
-                          )),
+                          ...(standalone
+                            ? { cases: 0, plans: [] }
+                            : await api(
+                                "sponsor/milestones",
+                                keys!.sponsor,
+                                terms(f, sen),
+                              )),
                         }),
                       );
                     }}
@@ -779,7 +793,7 @@ export default function Page() {
                         .join(", ")}
                     </p>
                   )}
-                  {estimate && (
+                  {!standalone && estimate && (
                     <section>
                       <h3>Reviewed milestone comparison</h3>
                       <p>
@@ -964,7 +978,8 @@ export default function Page() {
                   )}
                   {c.evidence && <p>Private estimate · {c.evidence}</p>}
                   {c.reason && <p>Review · {c.reason}</p>}
-                  {role === "shelter" &&
+                  {!standalone &&
+                    role === "shelter" &&
                     c.status === "published" &&
                     (c.share_id ? (
                       <LinkPanel
@@ -1007,70 +1022,73 @@ export default function Page() {
                         Create revision
                       </button>
                     )}
-                  {role === "shelter" && c.status === "draft" && !editing && (
-                    <details>
-                      <summary>Add or replace photo</summary>
-                      <form
-                        onSubmit={(e) => {
-                          e.preventDefault();
-                          const f = new FormData(e.currentTarget);
-                          run(async () => {
-                            const file = f.get("picture") as File;
-                            if (file.size > 2097152)
-                              throw Error("Use a photo up to 2 MiB.");
-                            const res = await fetch(
-                              "/v1/assets/photos/" +
-                                c.id +
-                                "?version=" +
-                                c.version +
-                                "&consent=true",
-                              {
-                                method: "PUT",
-                                body: file,
-                                headers: {
-                                  Authorization: "Bearer " + keys!.shelter,
-                                  "Content-Type": file.type,
-                                  "X-Alt-Text": encodeURIComponent(
-                                    String(f.get("alt")),
-                                  ),
+                  {!standalone &&
+                    role === "shelter" &&
+                    c.status === "draft" &&
+                    !editing && (
+                      <details>
+                        <summary>Add or replace photo</summary>
+                        <form
+                          onSubmit={(e) => {
+                            e.preventDefault();
+                            const f = new FormData(e.currentTarget);
+                            run(async () => {
+                              const file = f.get("picture") as File;
+                              if (file.size > 2097152)
+                                throw Error("Use a photo up to 2 MiB.");
+                              const res = await fetch(
+                                "/v1/assets/photos/" +
+                                  c.id +
+                                  "?version=" +
+                                  c.version +
+                                  "&consent=true",
+                                {
+                                  method: "PUT",
+                                  body: file,
+                                  headers: {
+                                    Authorization: "Bearer " + keys!.shelter,
+                                    "Content-Type": file.type,
+                                    "X-Alt-Text": encodeURIComponent(
+                                      String(f.get("alt")),
+                                    ),
+                                  },
                                 },
-                              },
-                            );
-                            if (!res.ok)
-                              throw Error(
-                                "Photo rejected. Refresh and use a still JPEG or PNG under 8 megapixels.",
                               );
-                            await load(keys!, "shelter");
-                            setNotice("Photo saved.");
-                          });
-                        }}
-                      >
-                        <label>
-                          JPEG or PNG · 2 MiB maximum
-                          <input
-                            required
-                            type="file"
-                            name="picture"
-                            accept="image/png,image/jpeg"
-                          />
-                        </label>
-                        <label>
-                          Image description
-                          <input
-                            required
-                            name="alt"
-                            minLength={3}
-                            maxLength={160}
-                          />
-                        </label>
-                        <label>
-                          <input type="checkbox" required /> I have permission
-                          to share this photo
-                        </label>
-                        <button>Save photo</button>
-                      </form>
-                    </details>
-                  )}
+                              if (!res.ok)
+                                throw Error(
+                                  "Photo rejected. Refresh and use a still JPEG or PNG under 8 megapixels.",
+                                );
+                              await load(keys!, "shelter");
+                              setNotice("Photo saved.");
+                            });
+                          }}
+                        >
+                          <label>
+                            JPEG or PNG · 2 MiB maximum
+                            <input
+                              required
+                              type="file"
+                              name="picture"
+                              accept="image/png,image/jpeg"
+                            />
+                          </label>
+                          <label>
+                            Image description
+                            <input
+                              required
+                              name="alt"
+                              minLength={3}
+                              maxLength={160}
+                            />
+                          </label>
+                          <label>
+                            <input type="checkbox" required /> I have permission
+                            to share this photo
+                          </label>
+                          <button>Save photo</button>
+                        </form>
+                      </details>
+                    )}
                   {role === "shelter" && c.status === "draft" && !editing && (
                     <>
                       <button
@@ -1274,16 +1292,14 @@ export default function Page() {
               <p>
                 Save a fictional case in Shelter and submit it. Switch to Review
                 to check the evidence. Optionally activate a Sponsor fund.
-                Contribute through Discover or a donor link. Receipts stay in
-                the current browser tab.
+                Contribute through Discover. Receipts stay in the current
+                browser tab.
               </p>
               <button
                 disabled={busy}
                 className="back"
                 onClick={() => {
-                  if (
-                    confirm("End this exercise and revoke all its donor links?")
-                  )
+                  if (confirm("End this exercise and reset the sandbox?"))
                     run(async () => {
                       const fresh = await api("demo/reset", keys.shelter, {});
                       sessionStorage.setItem("demo", JSON.stringify(fresh));

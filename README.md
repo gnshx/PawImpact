@@ -1,4 +1,6 @@
 # PawImpact
+[Public browser demo](https://pawimpact-brown.vercel.app) · [Hosting and widget guide](docs/public-demo.md)
+
 [Milestone optimizer](docs/milestones.md)
 ![PawImpact sandbox home](docs/gallery/cover.png)
 
@@ -50,7 +52,7 @@ npx next start -H 127.0.0.1 -p 3210
 Open http://127.0.0.1:3210 in one tab. In Shelter, save a fictional RM100 case and submit it. In Review, read the estimate, enter a reason and approve. In Sponsor, activate RM50 with an RM10 cap. In Discover, review and confirm RM20. Replay the confirmation, then compare Sponsor and Shelter. To run browser checks with both servers up, run `npx playwright install chromium && npm test` in apps/web. Set CHROME to an existing Chromium executable to skip installation. Stop services with Ctrl+C and `docker compose stop`.
 
 ### Scope
-This is a local walkthrough. The browser holds all four demo capabilities in session storage. Only synthetic estimates and rights-cleared test images are supported. External authentication, real transfers and partner connections remain outside this sandbox. Each new independent tab session starts empty. Approval publishes a single snapshot. All amounts refer to simulation. See docs/discovery.md for evidence and limitations.
+The full API is a local walkthrough. The browser holds all four demo capabilities in session storage. Only synthetic estimates and rights-cleared test images are supported. External authentication, real transfers and partner connections remain outside this sandbox. Each new independent tab session starts empty. Approval publishes a single snapshot. All amounts refer to simulation. See docs/discovery.md for evidence and limitations.
 
 ### Isolated foundation checks
 Run `bash scripts/fresh.sh` from the repo root after staging changes to exercise the Git index with disposable PostgreSQL on 55448, a new Python environment and a clean npm build. Requires Docker and unused port 55448. With the API running, `uv run python scripts/seed.py` creates a fresh synthetic draft and saves its four short-lived capabilities in a private ignored file. Never share those files. POST /v1/demo/reset with shelter authorization expires all four keys and starts a separate empty workspace. It preserves history. Plain text uploads are for synthetic estimates only, restricted to the shelter until submitted, with 15-minute staging access.
