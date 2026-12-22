@@ -31,7 +31,13 @@ type Case = {
   category: string;
   days: number;
   deadline?: string;
-  milestones: { label: string; amount: number }[];
+  milestones: {
+    label: string;
+    amount: number;
+    weight?: number;
+    minimum?: number;
+    partial?: boolean;
+  }[];
   updates?: { text: string; date: string }[];
   version: number;
   id: string;
@@ -151,6 +157,13 @@ export default function Page() {
       estimate: number;
       arrival: number[];
       balanced: number[];
+      cases: number;
+      plans: {
+        policy: string;
+        completed: number;
+        spent: number;
+        weight: number;
+      }[];
     }>(),
     [rows, setRows] = useState<Case[]>([]),
     [fund, setFund] = useState<Fund>(),
@@ -270,9 +283,18 @@ export default function Page() {
       delete body.file;
       delete body.line;
       delete body.cost;
+      delete body.weight;
+      delete body.partial;
+      delete body.minimum;
       const milestones = fields
         .getAll("line")
-        .map((label, i) => ({ label, amount: sen(fields.getAll("cost")[i]) }));
+        .map((label, i) => ({
+          label,
+          amount: sen(fields.getAll("cost")[i]),
+          weight: Number(fields.getAll("weight")[i]),
+          minimum: sen(fields.getAll("minimum")[i]),
+          partial: fields.getAll("partial")[i] === "yes",
+        }));
       if (
         milestones.length &&
         milestones.reduce((n, m) => n + m.amount, 0) !== sen(fields.get("goal"))
@@ -721,13 +743,18 @@ export default function Page() {
                       if (!form.reportValidity()) return;
                       const f = new FormData(form);
                       run(async () =>
-                        setEstimate(
-                          await api(
+                        setEstimate({
+                          ...(await api(
                             "sponsor/preview",
                             keys!.sponsor,
                             terms(f, sen),
-                          ),
-                        ),
+                          )),
+                          ...(await api(
+                            "sponsor/milestones",
+                            keys!.sponsor,
+                            terms(f, sen),
+                          )),
+                        }),
                       );
                     }}
                   >
@@ -751,6 +778,35 @@ export default function Page() {
                         .map((v) => (v / 100).toFixed(2))
                         .join(", ")}
                     </p>
+                  )}
+                  {estimate && (
+                    <section>
+                      <h3>Reviewed milestone comparison</h3>
+                      <p>
+                        Assume one RM20 gift per eligible itemized case, in
+                        approval order. Compare the next incomplete item across{" "}
+                        {estimate.cases} cases. These plans never change
+                        checkout.
+                      </p>
+                      {estimate.plans.map((row, i) => (
+                        <p key={row.policy}>
+                          <b>
+                            {row.policy} ·{" "}
+                            {
+                              [
+                                "Arrival",
+                                "Max-min",
+                                "Most completions",
+                                "Highest total weight",
+                                "Adaptive reserve",
+                              ][i]
+                            }
+                          </b>
+                          {row.completed} complete · weight {row.weight} ·{" "}
+                          {money(row.spent)} allocated
+                        </p>
+                      ))}
+                    </section>
                   )}
                   <button>Activate simulated fund</button>
                 </form>
@@ -859,6 +915,14 @@ export default function Page() {
                   {c.milestones.map((item, i) => (
                     <p className="cost" key={i}>
                       {item.label}
+                      {role !== "donor" && (
+                        <small>
+                          Planning weight {item.weight ?? 1} ·{" "}
+                          {item.partial === false
+                            ? "Complete only"
+                            : "Minimum " + money(item.minimum ?? 1)}
+                        </small>
+                      )}
                       <strong>{money(item.amount)}</strong>
                     </p>
                   ))}

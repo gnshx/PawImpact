@@ -114,3 +114,20 @@ def resume(cid: UUID, data: Resolution, user: Actor, conn: DB):
         (cid,),
     ).fetchone()["id"]
     return decide(mid, data, user, conn)
+
+
+@router.post("/sponsor/milestones")
+def milestone_preview(data: Fund, user: Actor, conn: DB):
+    from .milestones import reviewed
+
+    require(user, "sponsor")
+    check(data.cap <= data.budget, "Cap exceeds budget", 422)
+    rows = conn.execute(
+        """select category,raised,goal,milestones from published_cases
+        where room=%s and status='published' and goal-raised>2000
+        and jsonb_array_length(milestones)>0 and (%s='All' or category=%s)
+        order by reviewed,id limit 201""",
+        (user["room"], data.category, data.category),
+    ).fetchall()
+    check(len(rows) <= 200, "Select a category with at most 200 itemized cases", 422)
+    return reviewed(rows, data)

@@ -28,7 +28,13 @@ export function Category({
 export function Budget({
   initial = [],
 }: {
-  initial?: { label: string; amount: number }[];
+  initial?: {
+    label: string;
+    amount: number;
+    weight?: number;
+    minimum?: number;
+    partial?: boolean;
+  }[];
 }) {
   const [lines, set] = useState(
     initial.map((item, index) => ({ ...item, id: String(index) })),
@@ -58,6 +64,36 @@ export function Budget({
               pattern="[0-9]{1,7}([.][0-9]{1,2})?"
               defaultValue={line.amount ? (line.amount / 100).toFixed(2) : ""}
             />
+          </label>
+          <label>
+            Planning weight (1–5)
+            <input
+              required
+              name="weight"
+              type="number"
+              min="1"
+              max="5"
+              defaultValue={line.weight ?? 1}
+            />
+          </label>
+          <label>
+            Minimum match (MYR)
+            <input
+              name="minimum"
+              required
+              pattern="[0-9]{1,7}([.][0-9]{1,2})?"
+              defaultValue={((line.minimum ?? 1) / 100).toFixed(2)}
+            />
+          </label>
+          <label>
+            Partial match
+            <select
+              name="partial"
+              defaultValue={line.partial === false ? "no" : "yes"}
+            >
+              <option value="yes">Allowed</option>
+              <option value="no">Complete only</option>
+            </select>
           </label>
           <button
             type="button"

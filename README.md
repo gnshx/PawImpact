@@ -1,4 +1,5 @@
 # PawImpact
+[Milestone optimizer](docs/milestones.md)
 ![PawImpact sandbox home](docs/gallery/cover.png)
 
 [Results](docs/research.md) · [Notebook](ml/allocation.ipynb) · [Staging and recovery](docs/operations.md) · [Release status](docs/phases.md)

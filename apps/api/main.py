@@ -104,6 +104,9 @@ Category = Literal["Food", "Veterinary", "Shelter", "Transport", "General"]
 
 
 class Milestone(Input):
+    weight: int = Field(default=1, ge=1, le=5, strict=True)
+    minimum: Sen = 1
+    partial: bool = Field(default=True, strict=True)
     label: str = Field(min_length=2, max_length=80)
     amount: Sen
 
@@ -143,7 +146,7 @@ class Draft(Input):
             self.category,
             self.story,
             self.days,
-            Jsonb([m.model_dump() for m in self.milestones]),
+            Jsonb([m.model_dump(exclude_defaults=True) for m in self.milestones]),
         )
 
 
