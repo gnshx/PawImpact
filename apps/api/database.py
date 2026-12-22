@@ -1,6 +1,7 @@
 """Explicit connection targets keep Docker tests independent of the Neon link."""
 
 import os
+import ssl
 from hashlib import sha256
 from pathlib import Path
 
@@ -13,11 +14,15 @@ def neon_connection(*, direct=False):
     url = url or os.getenv("DATABASE_URL")
     if not url:
         raise RuntimeError("Missing Neon database configuration")
+    bundle = Path("/etc/ssl/certs/ca-certificates.crt")
+    ca = ssl.get_default_verify_paths().cafile or (
+        str(bundle) if bundle.is_file() else "system"
+    )
     return psycopg.connect(
         url,
         row_factory=dict_row,
         sslmode="verify-full",
-        sslrootcert="system",
+        sslrootcert=ca,
         connect_timeout=15,
         prepare_threshold=None,
     )

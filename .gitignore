@@ -19,3 +19,5 @@ apps/web/out/
 !.env.example
 .neon/
 .neon
+
+.codex/config.toml

@@ -19,3 +19,11 @@ PAW_DATABASE=neon uv run --locked --env-file .env uvicorn apps.api.server:app --
 ```
 
 Check /health/ready and stop the smoke server after verification. Normal API startup runs a worker every minute, which can keep remote compute active. Leave the long-running local service on Docker during development. Before hosting a shared API, provide isolated credentials, actual authentication, rate limits and a retention policy. Linking the database does not publish the API.
+
+## Local configuration and verification
+
+The root npm packages support the Neon CLI configuration. Use npm ci at the repository root for those packages. The web client still has its own install in apps/web. The PostgreSQL scaffold in neon.ts is a starter configuration. It does not reflect a live inventory of optional Neon services. Never apply a service plan until the account and proposed changes have been checked.
+
+The CLI context, Codex MCP settings and environment credentials stay outside Git. A CLI context can be pinned locally without Neon console authentication. In that case use the database-reported project and branch IDs to verify the endpoint. Organization membership still requires separate console authorization. After trusting this project and restarting Codex, authorize the project-scoped MCP connection through Neon OAuth when prompted.
+
+Both pooled and direct connections were verified over TLS. The isolated migration applied ten SQL files, then zero on replay. Four roles were exercised in a rolled-back transaction. The ready endpoint returned HTTP 200 against Neon. The local API suite passed 35 tests against Docker. No existing data was imported.
