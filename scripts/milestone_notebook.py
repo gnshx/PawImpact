@@ -43,6 +43,10 @@ def build():
         nb.v4.new_markdown_cell(
             "## Interpretation\n\nA3 wins its single-batch objective. It strands expensive requests when partial payments across days matter. A1 closes more in the rolling scenario. A2 reaches more distinct recipients. These are simulations, with no verified change to welfare, donor behavior or clinical priority."
         ),
+        nb.v4.new_markdown_cell(
+            "## Could the fund absorb a drop in donors?\n\nFor 1,000 monthly visitors, assume RM20 per donor, a 1:1 match capped at RM10 per gift, RM250 sponsor budget, a hypothetical 3% fee on direct gifts, no fixed fee and RM50 infrastructure. All gifts qualify. Compare against 50 donors without matching. Change the donor count to stress the assumption. This is arithmetic, not an estimate of the effect of matching. No labor, taxes, refunds or sponsor transfer fees are included."
+        ),
+        nb.v4.new_code_cell(source("ml/viability.py") + "\nprint(sensitivity())"),
     ]
     for i, cell in enumerate(cells):
         cell.id = f"paw-{i}"

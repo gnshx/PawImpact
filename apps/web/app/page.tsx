@@ -9,6 +9,7 @@ import {
   CampaignTranslation,
   Reports,
 } from "./Tools";
+import { Impact } from "./Impact";
 import { Lab } from "./Lab";
 import { useEffect, useState, FormEvent } from "react";
 import {
@@ -332,7 +333,9 @@ export default function Page() {
     });
     return () => window.removeEventListener("hashchange", reload);
   }, []);
-  function go(r: Role) {
+  const [planning, planImpact] = useState(false);
+  function go(r: Role, explore = false) {
+    planImpact(explore);
     if (!keys) return;
     setEditing(undefined);
     setSearch("");
@@ -548,14 +551,25 @@ export default function Page() {
         {!member && role === "donor" && !guest && !selected && (
           <section className="hero">
             <div>
-              <h1>Help rescue animals get the care they need.</h1>
+              <h1>Make a matching fund go further.</h1>
               <p>
-                Follow a shelter’s care plan from private review to a simulated
-                contribution.
+                Try a fictional rescue from review to receipt, or compare five
+                ways to share a sponsor’s budget across care plans.
               </p>
-              <button disabled={busy || !keys} onClick={() => go("shelter")}>
-                Start a fundraiser <ArrowRight size={18} />
-              </button>
+              <div className="hero-actions">
+                <button disabled={busy || !keys} onClick={() => go("shelter")}>
+                  Start a fundraiser <ArrowRight size={18} />
+                </button>
+                {!standalone && (
+                  <button
+                    disabled={busy || !keys}
+                    className="back"
+                    onClick={() => go("sponsor", true)}
+                  >
+                    Explore sponsor impact
+                  </button>
+                )}
+              </div>
             </div>
             <Companions />
           </section>
@@ -590,6 +604,73 @@ export default function Page() {
               <h1>Plan a rescue</h1>
               <form key={editing?.id ?? generation} onSubmit={draft}>
                 <h2>Demo shelter · {editing ? "Edit draft" : "New case"}</h2>
+                {!editing && !member && (
+                  <details className="reports">
+                    <summary>Try a fictional case</summary>
+                    <p>
+                      Load Clover’s RM100 meal plan. Save the draft, submit it,
+                      then open Review to check the private estimate. After
+                      approval, activate a fund in Sponsor and open Discover to
+                      try a gift.
+                    </p>
+                    <button
+                      type="button"
+                      className="back"
+                      onClick={(e) => {
+                        const form = e.currentTarget.form!;
+                        const values = {
+                          animal: "Clover",
+                          purpose:
+                            "Two weeks of recovery meals at the shelter.",
+                          evidence:
+                            "Fictional estimate for fourteen meal packs, RM100 total.",
+                          category: "Food",
+                          goal: "100",
+                          species: "Cat",
+                          beneficiary: "Demo shelter",
+                        };
+                        if (
+                          form.querySelector('[name="line"]') ||
+                          Object.entries({
+                            goal: "100",
+                            category: "General",
+                            species: "Cat",
+                            beneficiary: "Demo shelter",
+                          }).some(
+                            ([key, value]) =>
+                              (form.elements.namedItem(key) as HTMLInputElement)
+                                .value !== value,
+                          ) ||
+                          [
+                            "animal",
+                            "purpose",
+                            "story",
+                            "evidence",
+                            "file",
+                          ].some(
+                            (k) =>
+                              (form.elements.namedItem(k) as HTMLInputElement)
+                                .value,
+                          )
+                        ) {
+                          setNotice(
+                            "Use a blank draft to load the sample. Your work is unchanged.",
+                          );
+                          return;
+                        }
+                        for (const [k, v] of Object.entries(values))
+                          (
+                            form.elements.namedItem(k) as HTMLInputElement
+                          ).value = v;
+                        setNotice(
+                          "Fictional example loaded. Check the fields before saving.",
+                        );
+                      }}
+                    >
+                      Load Clover’s meal plan
+                    </button>
+                  </details>
+                )}
                 <label>
                   Animal name
                   <input
@@ -783,6 +864,29 @@ export default function Page() {
           {role === "sponsor" && (
             <>
               <h1>Matching fund</h1>
+              {!standalone && (
+                <>
+                  <button
+                    className="back"
+                    aria-expanded={planning}
+                    onClick={() => planImpact(!planning)}
+                  >
+                    {planning
+                      ? "Hide monthly planner"
+                      : "Plan a month of matching"}
+                  </button>
+                  {planning && (
+                    <>
+                      <Impact />
+                      <p>
+                        Next, open the fundraising intelligence lab to see which
+                        care items a limited daily budget could cover. Monthly
+                        assumptions stay separate from the lab and checkout.
+                      </p>
+                    </>
+                  )}
+                </>
+              )}
               {member === "sponsor" && (
                 <section className="reports">
                   <h2>Pilot sponsor review</h2>

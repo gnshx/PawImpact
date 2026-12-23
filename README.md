@@ -4,6 +4,8 @@
 [Private pilot and passkey setup](docs/pilot.md) · [Stripe sandbox](docs/stripe.md)
 
 [Milestone optimizer](docs/milestones.md)
+[Try three evaluation scenarios](docs/public-demo.md#three-ways-to-evaluate-pawimpact) · [Monthly sensitivity calculation](ml/viability.py)
+
 ![PawImpact sandbox home](docs/gallery/cover.png)
 
 [Results](docs/research.md) · [Allocation notebook](ml/allocation.ipynb) · [Milestone notebook](ml/milestones.ipynb) · [Staging and recovery](docs/operations.md) · [Release status](docs/phases.md)

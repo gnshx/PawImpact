@@ -4,6 +4,10 @@ A shelter needs RM100 for recovery meals. A supporter wants to give RM20. A spon
 
 [PawImpact](https://pawimpact-brown.vercel.app) is an independent hosted sandbox for answering those questions. The case above is synthetic. The project has no live PetFinder.my integration, sponsor contracts or payment processing.
 
+## Why a sponsor might participate
+
+A sponsor can cap exposure, restrict gifts to a category and review a report net of refunds. In Explore sponsor impact, 50 hypothetical RM20 gifts from 1,000 visitors leave RM920 after a 3% fee and RM50 infrastructure. A RM250 matching pool capped at RM10 per gift raises the modeled net to RM1,170. With only 38 donors it still reaches RM937.20. At 37 it falls to RM917.80, below the original RM920. The notebook reproduces this sensitivity check. No extra donors are assumed.
+
 ## From care plan to receipt
 
 A shelter sets a beneficiary, care plan, funding goal and deadline, with an optional itemized budget and consented photo. Estimates remain private. Submitting freezes the content. A reviewer checks the estimate and records a reason. Donors see approved campaigns with funding gaps, review dates and an explanation of the ranking. They can report a concern, and a reviewer can pause new contributions while investigating. Shelter updates need review before publication. Revocable links let a second browser use one case with its own contribution history.
@@ -52,4 +56,4 @@ At 1,000 monthly users, three sessions per user and two lists per session imply 
 | 5% | RM1,000 | RM50 | 5% |
 | 10% | RM2,000 | RM50 | 2.5% |
 
-RM50 is a planning ceiling. These scenarios exclude processor fees, labor, taxes and sponsor funds. No real conversion rate or fundraising lift has been measured. The next useful study is an opt-in shelter walkthrough measuring time to publish, comprehension and the evidence burden.
+RM50 is a planning ceiling. The table excludes processor fees, labor, taxes and sponsor funds. No real conversion rate or fundraising lift has been measured. The next useful study is an opt-in shelter walkthrough measuring time to publish, comprehension and the evidence burden.

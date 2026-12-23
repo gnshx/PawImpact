@@ -74,6 +74,17 @@ def test_lab():
     )
     result = compare(s)
     assert result == compare(s)
+    for i, row in enumerate(result["results"]):
+        assert row["wins"] + row["losses"] <= result["trials"]
+        assert row["delta"] == pytest.approx(
+            row["complete"] - result["results"][0]["complete"]
+        )
+        assert row["unspent"] == pytest.approx(s.budget * (1 - row["utilization"]))
+        assert sum(r["awards"][i] for r in result["example"]) <= s.budget
+        assert all(
+            0 <= r["awards"][i] <= min(r["cost"], s.cap) for r in result["example"]
+        )
+    assert result["results"][2]["losses"] == 0
     assert result["results"][2]["complete"] == 3
     assert all(0 <= x["utilization"] <= 1 for x in result["results"])
     u = room()
@@ -84,5 +95,9 @@ def test_lab():
             ).status_code
             == code
         )
+    s.cap = 100
+    limited = compare(s)["results"][2]
+    assert limited["unspent"] == s.budget and limited["unfunded"] == 5
     s.arrivals = 0
+    assert compare(s)["example"] == []
     assert all(x["complete"] == x["utilization"] == 0 for x in compare(s)["results"])

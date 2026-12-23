@@ -348,10 +348,51 @@ test("Sponsor lab compares all five plans without spending", async ({
       () => document.documentElement.scrollWidth <= innerWidth,
     ),
   ).toBe(true);
+  await page.getByText("Inspect the first simulated day").click();
+  await expect(page.locator(".allocations tbody tr")).toHaveCount(5);
+  await auditScreen(page);
   await page.getByLabel("Scenario budget").fill("5");
   await page.getByText("Compare five policies").click();
   await expect(page.locator(".lab article").nth(2)).toContainText(
     "0.00 completed",
   );
   await expect(page.getByText("Activate simulated fund")).toBeEnabled();
+});
+
+test("Monthly sponsor brief and editable sample", async ({ page }) => {
+  await page.setViewportSize({ width: 360, height: 800 });
+  await page.goto("/");
+  await page.getByText("Explore sponsor impact").click();
+  const result = page.locator(".projection");
+  await expect(result).toContainText("RM 1,170.00");
+  await expect(result).toContainText("RM 920.00 net");
+  await expect(page.getByText(/38 donors would leave RM 937.20/)).toContainText(
+    "RM 917.80",
+  );
+  await page.getByLabel("Donors per 1,000 visitors").fill("0");
+  await expect(result).toContainText("Uncovered costs");
+  await expect(result).toContainText("RM 50.00");
+  await page.getByLabel("Donors per 1,000 visitors").fill("0.5");
+  await expect(page.locator(".impact").getByRole("alert")).toBeVisible();
+  await page.getByText("Reset assumptions").click();
+  await page.getByLabel("Sponsor budget (RM)").fill("0");
+  await expect(result.locator("h2")).toHaveText("RM 920.00");
+  const download = page.waitForEvent("download");
+  await page.getByText("Save sponsor brief").click();
+  expect((await download).suggestedFilename()).toBe("pawimpact-scenario.txt");
+  expect(
+    await page.evaluate(
+      () => document.documentElement.scrollWidth <= innerWidth,
+    ),
+  ).toBe(true);
+  await auditScreen(page);
+  await page.getByRole("button", { name: "Shelter", exact: true }).click();
+  await page.getByText("Try a fictional case").click();
+  await page.getByText("Load Clover’s meal plan").click();
+  await expect(page.getByLabel("Animal name")).toHaveValue("Clover");
+  await page.getByLabel("Animal name").fill("Nori");
+  await page.getByText("Load Clover’s meal plan").click();
+  await expect(page.getByLabel("Animal name")).toHaveValue("Nori");
+  await page.getByRole("button", { name: "Save draft" }).click();
+  await expect(page.getByText("Submit for review")).toBeVisible();
 });

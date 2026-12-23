@@ -4,6 +4,14 @@
 
 Each new exercise grants the person operating it all four synthetic roles through random bearer tokens in tab storage. The API authenticates the active capability and checks the workspace and role on each action. This is a role simulator. Do not use it for human identity verification, partner operations, personal records or real funds. An independent donor should use a fresh browser and a donor link. This grants only a single case and the visitor's own receipt history. Anyone with the link can join until revocation or expiry. Use no private data even for simulated evidence.
 
+## Three ways to evaluate PawImpact
+
+1. **Sponsor viability.** Select Explore sponsor impact. Save the monthly brief, then remove the sponsor budget. With the initial assumptions net funding falls from RM1,170 to RM920. No increase in donor participation is assumed. Set donors to zero to see the infrastructure shortfall. No exercise ledger changes.
+2. **Allocation evidence.** In Sponsor open the fundraising intelligence lab. Compare all five policies, then inspect the first day. Each column reuses the same requests and budget. Reduce the match ceiling to RM5. The default items now exceed it, so a completion-only plan cannot fund any of them. Compare unspent money and unfunded requests alongside completions. Simulated days describe the chosen distribution. They do not measure future donor behavior.
+3. **End-to-end accounting.** Start a fundraiser and choose Try a fictional case. Load Clover’s plan, edit it and save. Submit it to Review, then approve it with a reason. Activate the default matching fund in Sponsor. In Discover simulate a RM20 gift and check that replay leaves the RM30 receipt unchanged. Refund the gift and inspect the restored sponsor balance.
+
+The [milestone notebook](../ml/milestones.ipynb) reproduces the monthly sensitivity case and separate batch and rolling experiments. The browser calculator assumes all gifts qualify and rounds each processing charge to the nearest sen. Checkout always uses the current ledger, remaining gap, eligibility and actual matching cap.
+
 ## Two-device rehearsal
 
 1. On the first device, open Shelter and create an itemized RM100 case with a fictional estimate. Submit it. Review the items and publish with a reason.

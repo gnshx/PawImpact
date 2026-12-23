@@ -2,9 +2,16 @@ import { useState } from "react";
 
 type Report = {
   trials: number;
+  seed: number;
+  example: { cost: number; weight: number; awards: number[] }[];
   mean_arrivals: number;
   results: {
     policy: string;
+    delta: number;
+    unspent: number;
+    unfunded: number;
+    wins: number;
+    losses: number;
     weight: number;
     complete: number;
     utilization: number;
@@ -57,12 +64,10 @@ export function Lab({
                 partial: f.has("partial"),
                 minimum: cents(f.get("minimum")),
                 arrivals: Number(f.get("rate")),
-                items: f
-                  .getAll("cost")
-                  .map((v, i) => ({
-                    cost: cents(v),
-                    weight: Number(f.getAll("priority")[i]),
-                  })),
+                items: f.getAll("cost").map((v, i) => ({
+                  cost: cents(v),
+                  weight: Number(f.getAll("priority")[i]),
+                })),
               }),
             );
           } catch {
@@ -204,6 +209,40 @@ export function Lab({
             counts. A2–A4 see all arrivals. A1 and A5 see only the current and
             earlier requests.
           </p>
+          <div className="reports">
+            <strong>What changes if you wait for the full batch?</strong>
+            <p>
+              {report.mean_arrivals === 0 ? (
+                "No requests arrived. Increase the arrival rate to compare policies."
+              ) : report.results[2].complete === 0 ? (
+                "No item could be completed. Check the match ceiling, budget and item costs. Partial awards can still reduce gaps."
+              ) : (
+                <>
+                  A3 completes {report.results[2].delta.toFixed(2)} more items
+                  per day on average than immediate matching. It wins on{" "}
+                  {report.results[2].wins} of {report.trials} simulated days and
+                  ties on{" "}
+                  {report.trials -
+                    report.results[2].wins -
+                    report.results[2].losses}
+                  . It leaves {report.results[2].unfunded.toFixed(2)} requests
+                  without an award on average.
+                </>
+              )}
+            </p>
+            <p>
+              A3 favors affordable items and cannot build up partial awards. In
+              a separate 14-day simulation with daily caps, immediate matching
+              closed 7.79 gaps compared with 3.67 for A3.{" "}
+              <a
+                href="https://github.com/gnshx/PawImpact/blob/main/docs/longitudinal.json"
+                target="_blank"
+                rel="noopener"
+              >
+                Review the rolling study
+              </a>
+            </p>
+          </div>
           <div className="grid">
             {report.results.map((r, i) => (
               <article key={r.policy}>
@@ -220,9 +259,69 @@ export function Lab({
                   {(100 * r.utilization).toFixed(1)}% spent ·{" "}
                   {r.weight.toFixed(2)} total priority of completed items
                 </p>
+                <p>
+                  {r.unfunded.toFixed(2)} requests received nothing · RM{" "}
+                  {(r.unspent / 100).toFixed(2)} unused on average
+                </p>
+                {i !== 0 && (
+                  <small>
+                    Compared with A1 by completions · {r.wins} wins,{" "}
+                    {report.trials - r.wins - r.losses} ties, {r.losses} losses
+                  </small>
+                )}
               </article>
             ))}
           </div>
+          <details className="reports">
+            <summary>Inspect the first simulated day</summary>
+            <p>
+              Seed {report.seed}. Requests appear in arrival order. Each column
+              is an alternative use of the same budget. A check means full
+              coverage. All amounts in MYR.
+            </p>
+            {report.example.length === 0 ? (
+              <p>No requests on this day.</p>
+            ) : (
+              <div
+                className="allocations"
+                tabIndex={0}
+                role="region"
+                aria-label="Scroll to compare allocations"
+              >
+                <table>
+                  <caption>Daily awards by request</caption>
+                  <thead>
+                    <tr>
+                      <th scope="col">Cost</th>
+                      <th scope="col">Weight</th>
+                      {report.results.map((r) => (
+                        <th scope="col" key={r.policy}>
+                          {r.policy}
+                        </th>
+                      ))}
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {report.example.map((row, i) => (
+                      <tr key={i}>
+                        <th scope="row">{(row.cost / 100).toFixed(2)}</th>
+                        <td>{row.weight}</td>
+                        {row.awards.map((n, j) => (
+                          <td
+                            key={j}
+                            className={n === row.cost ? "covered" : ""}
+                          >
+                            {n === row.cost ? "✓ " : ""}
+                            {(n / 100).toFixed(2)}
+                          </td>
+                        ))}
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            )}
+          </details>
           <p>
             Completion means the listed amount was covered. It does not verify
             treatment or recovery. Priorities are hypothetical. Use reviewed
