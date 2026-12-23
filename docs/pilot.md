@@ -15,3 +15,7 @@ On a published case, open Share an update and choose Copilot. Enter topic keywor
 ## Operator checks
 
 Run `python3 scripts/check_hosted.py` after deploying the hosted build. It checks readiness, security headers, script policy and anonymous access to three protected endpoints. The hosted build hashes the inline scripts in the exported HTML. Inline styles remain permitted. Automated checks cover specific controls and do not certify security or accessibility.
+
+When exact retrieval finds nothing, the server can substitute one related word using pretrained [Potion base 8M](https://huggingface.co/minishlab/potion-base-8M) whole-word vectors. Every other query term must occur in that record. The UI shows both words and the original passage. Similarity is a retrieval hint, never a verified fact. The 0.60 cosine threshold is a development heuristic. The system does not interpret negation or infer health outcomes. The model is English and uses whole vocabulary tokens only. Numbers must match literally. The final draft is extractive.
+
+Run `python3 scripts/prepare_semantic.py` before local testing. It verifies SHA-256 digests against revision bf8b056651a2c21b8d2565580b8569da283cab23. The hosted build includes the files under the model's MIT terms. See [upstream license](model2vec-LICENSE.txt). Missing local weights leave exact search available. No campaign text leaves the application for embedding.

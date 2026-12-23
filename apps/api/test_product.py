@@ -277,3 +277,21 @@ def test_copilot_scope():
         assert (
             client.post(path, headers=u["shelter"], json={"query": query}).json() == []
         )
+
+
+def test_semantic_fallback():
+    import pytest
+
+    from apps.api.insights import retrieve
+    from apps.api.semantic import ROOT
+
+    if not (ROOT / "model.safetensors").exists():
+        pytest.skip("Run scripts/prepare_semantic.py for embedding tests")
+    records = [{"text": "Recovery food"}, {"text": "Transport booked"}]
+    assert retrieve("recovery meals", records) == [
+        {"text": "Recovery food", "related": ["meals", "food"]}
+    ]
+    assert retrieve("transportation", records)[0]["text"] == "Transport booked"
+    assert retrieve("meals", [*records, {"text": "meals"}]) == [{"text": "meals"}]
+    for query in ("diagnosis", "surgery", "not food", "food 500", "meals medication"):
+        assert retrieve(query, records) == []

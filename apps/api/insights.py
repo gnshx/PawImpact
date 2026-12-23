@@ -9,6 +9,7 @@ from fastapi import APIRouter
 from pydantic import Field
 
 from .main import DB, Actor, Input, check, require
+from .semantic import related
 
 router = APIRouter(prefix="/v1")
 
@@ -74,8 +75,6 @@ def retrieve(query, records):
     if not q:
         return []
     freq = Counter(w for doc in docs for w in doc)
-    if not q.keys() <= freq.keys():
-        return []
 
     def vector(counts):
         weighted = {
@@ -91,6 +90,10 @@ def retrieve(query, records):
         if q.keys() <= doc.keys():
             v = vector(doc)
             ranked.append((sum(v[w] * x for w, x in target.items()), record))
+    if not ranked:
+        for record, doc in zip(records, docs, strict=True):
+            if pair := related(q, doc):
+                ranked.append((1 / sqrt(len(doc)), {**record, "related": pair}))
     return [r for _, r in sorted(ranked, key=lambda pair: -pair[0])[:3]]
 
 

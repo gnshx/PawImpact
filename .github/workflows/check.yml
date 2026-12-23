@@ -22,6 +22,7 @@ jobs:
           uv sync --locked
           bash scripts/check-core.sh
           uv run --locked python scripts/release.py
+          python3 scripts/prepare_semantic.py
           bash scripts/test.sh
           uv run --locked --group research python -m pytest -q ml/tests
       - run: |

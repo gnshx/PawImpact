@@ -23,3 +23,7 @@ done
 touch "$dest/apps/__init__.py" "$dest/apps/api/__init__.py"
 printf '.env*\n.git*\n**/__pycache__\n' > "$dest/.vercelignore"
 python3 scripts/host_policy.py
+python3 scripts/prepare_semantic.py
+mkdir -p "$dest/apps/api/potion"
+cp artifacts/potion/{vocab.txt,model.safetensors} "$dest/apps/api/potion/"
+cp docs/model2vec-LICENSE.txt "$dest/apps/api/potion/LICENSE.txt"

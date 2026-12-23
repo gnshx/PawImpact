@@ -171,7 +171,12 @@ export function Activity({
     </details>
   );
 }
-type Source = { text: string; date: string; source: string };
+type Source = {
+  related?: string[];
+  text: string;
+  date: string;
+  source: string;
+};
 export function Message({
   retrieve,
   id,
@@ -278,6 +283,12 @@ export function Message({
               return (
                 <blockquote key={i}>
                   <strong>{citation}</strong>
+                  {s.related && (
+                    <p>
+                      Related words · “{s.related[0]}” matched “{s.related[1]}”.
+                      Check that the meaning fits before quoting.
+                    </p>
+                  )}
                   <p>{s.text}</p>
                   {draft.length > 400 ? (
                     <small>
