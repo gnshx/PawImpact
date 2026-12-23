@@ -1,3 +1,4 @@
+import { useState } from "react";
 type Item = {
   id: string;
   kind: string;
@@ -170,7 +171,9 @@ export function Activity({
     </details>
   );
 }
+type Source = { text: string; date: string; source: string };
 export function Message({
+  retrieve,
   id,
   shelter,
   summary,
@@ -178,9 +181,14 @@ export function Message({
 }: {
   id: string;
   shelter: boolean;
+  retrieve?: (query: string) => Promise<Source[]>;
   summary: string;
   write: Write;
 }) {
+  const [query, change] = useState(""),
+    [sources, show] = useState<Source[]>([]),
+    [note, notify] = useState(""),
+    [busy, wait] = useState(false);
   return (
     <details>
       <summary>{shelter ? "Share an update" : "Report concern"}</summary>
@@ -220,6 +228,87 @@ export function Message({
           >
             Draft funding update
           </button>
+        )}
+        {shelter && retrieve && (
+          <details className="reports">
+            <summary>Copilot · cite a reviewed record</summary>
+            <p>
+              Search this campaign’s approved plan, story and published updates.
+              Check the excerpt before submitting.
+            </p>
+            <label>
+              Topic keywords
+              <input
+                value={query}
+                disabled={busy}
+                maxLength={120}
+                onChange={(e) => {
+                  change(e.target.value);
+                  show([]);
+                  notify("");
+                }}
+              />
+            </label>
+            <button
+              type="button"
+              disabled={busy || query.trim().length < 2}
+              onClick={async () => {
+                wait(true);
+                show([]);
+                notify("");
+                try {
+                  const found = await retrieve(query.trim());
+                  show(found);
+                  if (!found.length)
+                    notify("No approved source supports these keywords.");
+                } catch {
+                  notify("Source search unavailable. Please retry.");
+                } finally {
+                  wait(false);
+                }
+              }}
+            >
+              {busy ? "Searching…" : "Find sources"}
+            </button>
+            <p role="status">{note}</p>
+            {sources.map((s, i) => {
+              const citation =
+                s.source + " · " + new Date(s.date).toISOString().slice(0, 10);
+              const draft = citation + " — “" + s.text + "” " + summary;
+              return (
+                <blockquote key={i}>
+                  <strong>{citation}</strong>
+                  <p>{s.text}</p>
+                  {draft.length > 400 ? (
+                    <small>
+                      Too long for a 400-character update. Review and summarize
+                      manually.
+                    </small>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={(e) => {
+                        const field = e.currentTarget.form!.elements.namedItem(
+                          "body",
+                        ) as HTMLTextAreaElement;
+                        if (
+                          !field.value ||
+                          confirm(
+                            "Replace this draft with the source and funding summary?",
+                          )
+                        ) {
+                          field.value = draft;
+                          field.focus();
+                        }
+                      }}
+                    >
+                      Draft cited update
+                    </button>
+                  )}
+                </blockquote>
+              );
+            })}
+          </details>
         )}
         <button>Send to reviewer</button>
       </form>

@@ -260,3 +260,20 @@ def test_follow_updates():
     assert row["unread"] and row["latest"]["text"] == "Meals delivered"
     assert not client.post(path + "read", headers=donor).json()[0]["unread"]
     assert client.post(path + "unfollow", headers=donor).json() == []
+
+
+def test_copilot_scope():
+    u = room()
+    cid = publish(u)
+    path = f"/v1/shelter/campaigns/{cid}/sources"
+    topic = {"query": draft["purpose"]}
+    assert client.post(path, headers=u["donor"], json=topic).status_code == 403
+    assert client.post(path, headers=room()["shelter"], json=topic).status_code == 404
+    assert (
+        client.post(path, headers=u["shelter"], json=topic).json()[0]["text"]
+        == draft["purpose"]
+    )
+    for query in ("unverified diagnosis", draft["evidence"][:120], "the and"):
+        assert (
+            client.post(path, headers=u["shelter"], json={"query": query}).json() == []
+        )

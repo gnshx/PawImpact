@@ -1,8 +1,14 @@
 """Scoped summaries for sandbox reporting. No donor fields or private evidence."""
 
-from fastapi import APIRouter
+import re
+from collections import Counter
+from math import log, sqrt
+from uuid import UUID
 
-from .main import DB, Actor, check
+from fastapi import APIRouter
+from pydantic import Field
+
+from .main import DB, Actor, Input, check, require
 
 router = APIRouter(prefix="/v1")
 
@@ -32,3 +38,79 @@ def report(conn: DB, user: Actor):
     where c.room=%s order by c.deadline,c.id""",
         (user["room"], user["room"]),
     ).fetchall()
+
+
+def retrieve(query, records):
+    """Rank approved excerpts by TF-IDF cosine. Suppress unsupported terms."""
+
+    def words(text):
+        return Counter(
+            w
+            for w in re.findall(r"[^\W_]+", text.casefold())
+            if w
+            not in {
+                "a",
+                "and",
+                "for",
+                "the",
+                "of",
+                "to",
+                "in",
+                "on",
+                "is",
+                "was",
+                "are",
+                "how",
+                "what",
+                "when",
+                "with",
+                "did",
+                "has",
+            }
+        )
+
+    docs = [words(r["text"]) for r in records]
+    q = words(query)
+    if not q:
+        return []
+    freq = Counter(w for doc in docs for w in doc)
+    if not q.keys() <= freq.keys():
+        return []
+
+    def vector(counts):
+        weighted = {
+            w: (1 + log(n)) * (1 + log((1 + len(docs)) / (1 + freq[w])))
+            for w, n in counts.items()
+        }
+        norm = sqrt(sum(x * x for x in weighted.values())) or 1
+        return {w: x / norm for w, x in weighted.items()}
+
+    target = vector(q)
+    ranked = []
+    for record, doc in zip(records, docs, strict=True):
+        if q.keys() <= doc.keys():
+            v = vector(doc)
+            ranked.append((sum(v[w] * x for w, x in target.items()), record))
+    return [r for _, r in sorted(ranked, key=lambda pair: -pair[0])[:3]]
+
+
+class Topic(Input):
+    query: str = Field(min_length=2, max_length=120)
+
+
+@router.post("/shelter/campaigns/{cid}/sources")
+def sources(cid: UUID, data: Topic, conn: DB, user: Actor):
+    require(user, "shelter")
+    row = conn.execute(
+        "select purpose,story,reviewed,updates from published_cases where id=%s and room=%s",
+        (cid, user["room"]),
+    ).fetchone()
+    check(row, "Unavailable", 404)
+    records = [
+        {"source": "Published update", "date": u["date"], "text": u["text"]}
+        for u in row["updates"] or []
+    ]
+    for key, label in [("purpose", "Reviewed plan"), ("story", "Reviewed story")]:
+        if row[key]:
+            records.append({"source": label, "date": row["reviewed"], "text": row[key]})
+    return retrieve(data.query, records)

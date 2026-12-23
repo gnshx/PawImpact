@@ -165,7 +165,6 @@ export default function Page() {
       ),
     );
   }
-  const followed = following.find((item) => item.id === selected?.id);
   const [unfundedOnly, setUnfundedOnly] = useState(false);
   const [guest, setGuest] = useState(""),
     [sort, setSort] = useState("recommended"),
@@ -209,6 +208,7 @@ export default function Page() {
     [busy, setBusy] = useState(true),
     [error, setError] = useState(""),
     [notice, setNotice] = useState("");
+  const followed = following.find((item) => item.id === selected?.id);
   async function run(fn: () => Promise<void>) {
     setBusy(true);
     setError("");
@@ -1120,6 +1120,16 @@ export default function Page() {
                     (role === "donor" &&
                       (!selected || (guest && !receipt)))) && (
                     <Message
+                      retrieve={
+                        !standalone && role === "shelter"
+                          ? (query) =>
+                              api(
+                                "shelter/campaigns/" + c.id + "/sources",
+                                keys!.shelter,
+                                { query },
+                              )
+                          : undefined
+                      }
                       id={c.id}
                       shelter={role === "shelter"}
                       summary={

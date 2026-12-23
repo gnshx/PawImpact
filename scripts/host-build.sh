@@ -22,3 +22,4 @@ for src in apps/api/*.py; do
 done
 touch "$dest/apps/__init__.py" "$dest/apps/api/__init__.py"
 printf '.env*\n.git*\n**/__pycache__\n' > "$dest/.vercelignore"
+python3 scripts/host_policy.py

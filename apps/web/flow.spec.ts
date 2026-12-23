@@ -96,6 +96,18 @@ test("Evidence and draft revisions", async ({ page }) => {
   await expect(page.getByText(/No matching cases/)).toBeVisible();
   await click("Shelter");
   await page.getByText("Share an update").click();
+  await page.getByText("Copilot · cite a reviewed record").click();
+  await page.getByLabel("Topic keywords").fill("diagnosis");
+  await click("Find sources");
+  await expect(
+    page.getByText("No approved source supports these keywords."),
+  ).toBeVisible();
+  await page.getByLabel("Topic keywords").fill("supplies");
+  await click("Find sources");
+  await click("Draft cited update");
+  await expect(page.getByLabel("Factual update")).toHaveValue(
+    /Reviewed plan.*Care supplies/,
+  );
   await page.getByLabel("Factual update").fill("Synthetic supplies delivered");
   await click("Send to reviewer");
   await click("Review");
