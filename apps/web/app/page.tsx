@@ -1,4 +1,5 @@
 "use client";
+import { Account } from "./Account";
 import {
   Community,
   CommunityLink,
@@ -148,7 +149,8 @@ export default function Page() {
   const [guest, setGuest] = useState(""),
     [sort, setSort] = useState("recommended"),
     [filter, setFilter] = useState("All");
-  const checkoutKey = "checkout-v2" + guest;
+  const [member, setMember] = useState<Role | null>(null);
+  const checkoutKey = member ? "pilot-receipt" : "checkout-v2" + guest;
   const [keys, setKeys] = useState<Keys>(),
     [role, setRole] = useState<Role>("donor"),
     [editing, setEditing] = useState<Case>(),
@@ -260,6 +262,22 @@ export default function Page() {
     setGuest(link);
     run(async () => {
       let k: Keys;
+      const pilot = !standalone && !link && sessionStorage.getItem("pilot");
+      if (pilot) {
+        const { role: r, token }: { role: Role; token: string } =
+          JSON.parse(pilot);
+        setRole(r);
+        setMember(r);
+        k = { donor: "", reviewer: "", shelter: "", sponsor: "", [r]: token };
+        await load(k, r);
+        setKeys(k);
+        const pending = sessionStorage.getItem("pilot-receipt");
+        if (r === "donor" && pending) {
+          const c = JSON.parse(pending);
+          await reopen(c.id, c.campaign, k, "pilot-receipt");
+        }
+        return;
+      }
       if (link) {
         if (!/^[a-f0-9-]{36}$/i.test(link)) throw Error("Invalid donor link.");
         const saved = sessionStorage.getItem("supporter" + link);
@@ -459,7 +477,7 @@ export default function Page() {
           <b>
             <PawPrint /> PawImpact
           </b>
-          {!guest && keys && (
+          {!guest && !member && keys && (
             <nav aria-label="Demo roles">
               {(Object.keys(roles) as Role[]).map((r, i) => {
                 const Icon = [Compass, House, ClipboardCheck, HeartHandshake][
@@ -488,7 +506,20 @@ export default function Page() {
             : "Independent sandbox"}{" "}
           · Synthetic cases only · No real money or fees
         </aside>
-        {role === "donor" && !guest && !selected && (
+        {!standalone && !guest && (
+          <Account
+            member={member || ""}
+            call={(path, data) => api(path, undefined, data)}
+            logout={async () => {
+              if (keys && member)
+                await api("accounts/logout", keys[member], {});
+              sessionStorage.removeItem("pilot");
+              sessionStorage.removeItem("pilot-receipt");
+              location.reload();
+            }}
+          />
+        )}
+        {!member && role === "donor" && !guest && !selected && (
           <section className="hero">
             <div>
               <h1>Help rescue animals get the care they need.</h1>
@@ -512,6 +543,8 @@ export default function Page() {
             {!guest && error === "Open a new demo" && (
               <button
                 onClick={() => {
+                  sessionStorage.removeItem("pilot");
+                  sessionStorage.removeItem("pilot-receipt");
                   sessionStorage.removeItem("demo-v2");
                   sessionStorage.removeItem("checkout-v2");
                   location.reload();
@@ -1403,7 +1436,7 @@ export default function Page() {
             )}
           </div>
         </fieldset>
-        {keys && !guest && (
+        {keys && !guest && !member && (
           <footer>
             <details>
               <summary>How this sandbox works</summary>

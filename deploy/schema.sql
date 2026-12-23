@@ -8,6 +8,7 @@ create or replace function pawimpact_web.purge_demo() returns int
 language plpgsql security definer set search_path=pg_catalog,pawimpact_web,pg_temp as $$
 declare rooms uuid[]; tbl text;
 begin
+ delete from ceremonies where expires<now();
  delete from limits where bucket < now()-interval '2 hours';
  delete from evidence_objects where expires<now();
  select array_agg(room) into rooms from
@@ -41,3 +42,5 @@ grant insert on actors,campaigns,actions,funds,intents,events,conflicts,postings
 grant update on actors,campaigns,funds,intents,shares,pictures,limits to pawimpact_runtime;
 grant delete on campaigns,evidence_objects to pawimpact_runtime;
 grant execute on function pawimpact_web.purge_demo() to pawimpact_runtime;
+grant insert,delete on ceremonies to pawimpact_runtime;
+grant update(invite,credential,public_key,counter) on memberships to pawimpact_runtime;

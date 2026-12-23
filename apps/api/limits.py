@@ -29,7 +29,11 @@ class Quota:
             if len(self.sessions) > 2048:
                 self.sessions.popitem(last=False)
             windows.insert(0, (bucket, 600))
-        if scope["path"].rstrip("/") in ("/v1/demo", "/v1/demo/reset"):
+        if scope["path"].rstrip("/") in (
+            "/v1/demo",
+            "/v1/demo/reset",
+            "/v1/accounts/begin",
+        ):
             windows.append((self.rooms, 120))
         for times, limit in windows:
             while times and times[0] <= now - 60:

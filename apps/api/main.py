@@ -51,7 +51,7 @@ def actor(conn: DB, authorization: str = Header("")):
     check(authorization.startswith("Bearer "), "Open a new demo", 401)
     key = digest(authorization[7:])
     row = conn.execute(
-        """select room,role,null::uuid as supporter,null::uuid as scope from actors where token=%s and expires>now()
+        """select room,role,null::uuid as supporter,null::uuid as scope from actors where token=%s and expires>now() and (session_until is null or session_until>now())
         union all select c.room,'donor',u.id,c.id from supporters u join shares s on s.id=u.share
         join campaigns c on c.id=s.campaign where u.token=%s and u.expires>now() and s.revoked is null""",
         (key, key),
@@ -265,6 +265,13 @@ def discover(
 @app.post("/v1/demo/reset")
 def reset(conn: DB, user: Actor):
     require(user, "shelter")
+    check(
+        not conn.execute(
+            "select 1 from memberships where room=%s", (user["room"],)
+        ).fetchone(),
+        "Managed workspace",
+        403,
+    )
     conn.execute("update actors set expires=now() where room=%s", (user["room"],))
     conn.execute(
         "update shares set revoked=now() where revoked is null and campaign in (select id from campaigns where room=%s)",

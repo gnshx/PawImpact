@@ -20,7 +20,9 @@ def throttle(conn, request):
     subjects = [("source", ip, 360), ("global", "all", 3000)]
     if key:
         subjects.append(("session", key, 180))
-    if path in ("/v1/demo", "/v1/demo/reset") or path.startswith("/v1/shared/"):
+    if path in ("/v1/demo", "/v1/demo/reset", "/v1/accounts/begin") or path.startswith(
+        "/v1/shared/"
+    ):
         subjects.extend([("new", ip, 30), ("total", "new", 150)])
     if path.startswith("/v1/assets/photos/") and request.method == "PUT":
         subjects.extend([("photo", ip, 8), ("photo-total", "all", 30)])

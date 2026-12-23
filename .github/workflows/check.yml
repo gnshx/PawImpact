@@ -30,6 +30,8 @@ jobs:
           npx playwright install --with-deps chromium
           npm run build
           cd ../..
+          export PAW_PASSKEY_ORIGIN=http://localhost:3210
+          export PAW_INVITES="$PWD/$(uv run --env-file .env --locked python -m scripts.workspace)"
           POSTGRES_PASSWORD=$(sed -n 's/^POSTGRES_PASSWORD=//p' .env) .venv/bin/uvicorn apps.api.server:app --port 8210 --no-access-log &
           api=$!
           cd apps/web
