@@ -1,0 +1,16 @@
+name: Hosted sandbox checks
+on:
+  schedule:
+    - cron: "37 4 * * *"
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  readiness:
+    runs-on: ubuntu-latest
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - run: python3 scripts/check_hosted.py
