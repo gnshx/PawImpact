@@ -51,6 +51,13 @@ try {
   );
   await shot("cover");
   await say("PawImpact  ·  Follow one fictional rescue case. No money moves.");
+  const access = page.getByText("Private pilot access");
+  await access.click();
+  await say(
+    "The public demo switches roles. In private pilots, each passkey grants one assigned role.",
+    5900,
+  );
+  await access.click();
   await click("Start a fundraiser");
   await type("Animal name", "Clover");
   await type(
@@ -62,6 +69,14 @@ try {
     "Fictional quote for 14 meal packs, RM 100 total.",
   );
   await say("The shelter sets a MYR goal and provides a private estimate.");
+  await page.getByText("Shelter Copilot · draft from facts").click();
+  await click("Prepare draft");
+  await page.getByText(/for Clover\. Two weeks/).scrollIntoViewIfNeeded();
+  await say(
+    "The draft uses the care plan and funding goal. Private evidence stays outside the story.",
+    6000,
+  );
+  await click("Use as editable story");
   await click("Save draft");
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await say(
@@ -109,6 +124,12 @@ try {
     5700,
   );
   await click("View care plan");
+  await click("Follow updates");
+  await button("Unfollow").waitFor();
+  await say(
+    "Following adds approved updates to the donor inbox for this workspace.",
+    5000,
+  );
   await click("Review contribution");
   await say(
     "The RM 10 estimate is checked again when the simulated RM 20 gift is confirmed.",
