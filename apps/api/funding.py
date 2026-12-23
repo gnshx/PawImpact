@@ -1,7 +1,6 @@
 """Local simulator. Each intent has one provider event ID and a scoped donor owner."""
 
 import hmac
-import os
 import secrets
 from typing import Annotated, Literal
 from uuid import UUID
@@ -9,6 +8,7 @@ from uuid import UUID
 from fastapi import APIRouter, Header
 from pydantic import Field
 
+from .destinations import destination
 from .main import DB, Actor, Category, Input, Sen, check, digest, require
 from .policy import award
 
@@ -154,7 +154,7 @@ def intent(
             data.amount,
             estimate,
             user["supporter"],
-            os.getenv("PAW_STRIPE_TEST") == "1",
+            destination(room) is not None,
         ),
     ).fetchone()["id"]
     return receipt(conn, room, iid)

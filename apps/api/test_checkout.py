@@ -3,6 +3,7 @@ import json
 import time
 from types import SimpleNamespace
 
+from apps.api.main import connect
 from apps.api.test_flow import client, publish, room, start
 
 
@@ -13,7 +14,19 @@ def test_checkout(monkeypatch):
     monkeypatch.setenv("STRIPE_WEBHOOK_SECRET", secret)
     monkeypatch.setenv("STRIPE_SECRET_KEY", "sk_live_invalid")
     u = room()
-    iid = start(u, publish(u), 2000).json()["id"]
+    cid = publish(u)
+    with connect() as db:
+        rid = str(
+            db.execute("select room from campaigns where id=%s", (cid,)).fetchone()[
+                "room"
+            ]
+        )
+    monkeypatch.setenv(
+        "PAW_CONNECT_TEST_ACCOUNTS", json.dumps({rid: "acct_shelterFixture"})
+    )
+    other = room()
+    assert not start(other, publish(other), 2000).json()["stripe_test"]
+    iid = start(u, cid, 2000).json()["id"]
     path = "/v1/stripe/checkout/" + iid
     receipt = "/v1/contributions/" + iid
     assert client.post(path, headers=u["donor"]).status_code == 503
@@ -28,6 +41,10 @@ def test_checkout(monkeypatch):
     def create(self, params, options):
         assert params["line_items"][0]["price_data"]["unit_amount"] == 2000
         assert options["idempotency_key"] == "paw-" + iid
+        assert (
+            params["payment_intent_data"]["transfer_data"]["destination"]
+            == "acct_shelterFixture"
+        )
         return SimpleNamespace(
             id=sid, livemode=False, url="https://checkout.stripe.com/test"
         )
@@ -84,3 +101,27 @@ def test_checkout(monkeypatch):
     send().raise_for_status()
     send().raise_for_status()
     assert client.get(receipt, headers=u["donor"]).json()["status"] == "confirmed"
+
+
+def test_webhook_registration(tmp_path):
+    import pytest
+
+    from scripts.stripe_sandbox import URL, register
+
+    def create(params, options):
+        assert params["url"] == URL and params["enabled_events"] == [
+            "checkout.session.completed"
+        ]
+        return SimpleNamespace(livemode=False, secret="whsec_fixture")
+
+    api = SimpleNamespace(
+        webhook_endpoints=SimpleNamespace(
+            list=lambda: SimpleNamespace(auto_paging_iter=lambda: iter([])),
+            create=create,
+        )
+    )
+    target = tmp_path / "signing"
+    register(api, target)
+    assert target.read_text() == "whsec_fixture"
+    with pytest.raises(SystemExit):
+        register(api, target)

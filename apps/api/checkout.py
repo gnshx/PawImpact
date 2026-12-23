@@ -8,6 +8,7 @@ import stripe
 from fastapi import APIRouter, Header, Request
 from starlette.concurrency import run_in_threadpool
 
+from .destinations import destination
 from .funding import get_receipt, settle, sign
 from .main import DB, Actor, check
 
@@ -47,6 +48,8 @@ def checkout(iid: UUID, conn: DB, user: Actor):
         conn.execute("select now()<%s ok", (row["expires"],)).fetchone()["ok"],
         "Expired receipt",
     )
+    account = destination(user["room"])
+    check(account, "No approved test destination", 403)
     target = origin + "/?stripe=return"
     try:
         session = stripe.StripeClient(
@@ -54,6 +57,7 @@ def checkout(iid: UUID, conn: DB, user: Actor):
         ).v1.checkout.sessions.create(
             {
                 "mode": "payment",
+                "payment_intent_data": {"transfer_data": {"destination": account}},
                 "payment_method_types": ["card"],
                 "client_reference_id": str(iid),
                 "success_url": target,
