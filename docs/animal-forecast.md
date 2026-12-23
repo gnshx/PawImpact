@@ -35,3 +35,16 @@ Split by launch date in 2022. Train October 16–30 (1,264), validate November 3
 Lower log loss is better. Trees predicted 89.27% on average against 527/573 observed positives (91.97%). The Brier score was 0.07489 versus 0.07513 for the constant. Paired bootstrap differences in log loss for trees minus count were −0.0256 (95% interval −0.0446 to −0.0072) and versus constant −0.0142 (−0.0333 to +0.0058). These 2,000 campaign resamples, seed 47, condition on the fitted models and assume independence. They do not cover time shifts or model selection uncertainty.
 
 All held-out campaigns were US-based. Only 20 lacked a day-one gift. Slice scores are suppressed below 30 records. A deployable evaluation would need authorized local observations including campaigns that never get a donation, reliable exposure and follow-up records, an independent future test period and adequate quiet-case coverage.
+
+## Retrospective stability across four windows
+
+Reproduce the [aggregate report](forecast-windows.json) with `OMP_NUM_THREADS=1 uv run --locked --group research python -m ml.forecast_windows`. The same fixed tree settings are refitted on all prior launches excluding a three-day gap. Each forecast covers five consecutive launch dates. The comparison is paired tree log loss minus training-prevalence log loss. Lower is better.
+
+| November 2022 start | Train | Evaluation | Difference | Paired 95% bootstrap interval |
+|---|---:|---:|---:|---:|
+| 1 | 1,148 | 463 | −0.0163 | −0.0450 to +0.0132 |
+| 6 | 1,569 | 395 | −0.0438 | −0.0681 to −0.0214 |
+| 11 | 1,963 | 392 | −0.0297 | −0.0544 to −0.0063 |
+| 16 | 2,369 | 263 | −0.0326 | −0.0670 to +0.0014 |
+
+Point estimates favored the trees in all windows. Two intervals include zero. These windows reuse records from the original study and the earlier validation informed the model choice. They cannot serve as independent external confirmation. Earlier evaluation cohorts can enter later training windows. No campaign scores are published or used for ranking.

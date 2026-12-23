@@ -28,3 +28,17 @@ def test_paired_difference():
     p = np.array([0.2, 0.8])
     assert delta(y, p, p) == [0.0, 0.0, 0.0]
     assert max(delta(y, p, 1 - p)) < 0
+
+
+def test_window_embargo():
+    from datetime import date
+
+    from ml.forecast_windows import cohort
+
+    start = date(2022, 11, 1)
+    assert cohort("2022-10-28", start) == "train"
+    for day in (29, 30, 31):
+        assert cohort(f"2022-10-{day}", start) == "embargo"
+    assert cohort("2022-11-01", start) == "test"
+    assert cohort("2022-11-05", start) == "test"
+    assert cohort("2022-11-06", start) == "embargo"

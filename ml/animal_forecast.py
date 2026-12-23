@@ -61,7 +61,7 @@ def split(date):
     return "embargo"
 
 
-def dataset():
+def dataset(assign=split):
     csv.field_size_limit(10000000)
     audit = Counter()
     seen = set()
@@ -93,7 +93,7 @@ def dataset():
             continue
         if key:
             seen.add(key)
-        group = split(date)
+        group = assign(date)
         audit[group] += 1
         if group != "embargo":
             groups[group].append((*example(times), us))
