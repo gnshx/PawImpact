@@ -120,7 +120,9 @@ def test_photo():
     data = BytesIO()
     Image.new("RGB", (64, 64)).save(data, format="PNG")
     assert put(data.getvalue(), False).status_code == 422
-    assert put(data.getvalue()).is_success
+    result = put(data.getvalue())
+    result.raise_for_status()
+    assert "dark" in " ".join(result.json()["suggestions"])
     assert client.get(url, headers=u["donor"]).status_code == 404
     assert client.get(url, headers=u["reviewer"]).status_code == 404
     client.post(

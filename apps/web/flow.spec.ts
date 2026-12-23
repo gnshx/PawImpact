@@ -34,6 +34,15 @@ for (const width of [360, 768, 1440]) {
     await click("Discover");
     await click("View care plan");
     if (width === 360) {
+      await page.getByText("Find supporting details").click();
+      const search = page.getByLabel("Search approved records");
+      await search.fill("meals");
+      await expect(page.getByText("Source · Care plan")).toBeVisible();
+      await search.fill("diagnosis");
+      await expect(
+        page.getByText("No matching approved record."),
+      ).toBeVisible();
+      await page.getByText("Find supporting details").click();
       await click("Follow in this tab");
       await click("Unfollow");
     }
@@ -153,7 +162,7 @@ test("Shared donor link, photo, itemization and private receipts", async ({
   await page.getByLabel("Image description").fill("Synthetic placeholder");
   await page.getByLabel(/permission to share/).check();
   await click("Save photo");
-  await expect(page.getByText("Photo saved.")).toBeVisible();
+  await expect(page.getByText(/Photo saved[.]/)).toBeVisible();
   await click("Submit for review");
   await click("Review");
   await page.getByLabel("Reason").fill("Verified");

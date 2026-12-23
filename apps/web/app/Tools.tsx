@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 
 const money = (n: number) => "RM " + (n / 100).toFixed(2);
 type Line = { amount: number; label: string };
@@ -184,6 +184,7 @@ type TranslatorAPI = {
   }>;
 };
 export function DraftTools() {
+  const generation = useRef(0);
   const [text, set] = useState(""),
     [note, notify] = useState(""),
     [lang, language] = useState("en");
@@ -199,6 +200,7 @@ export function DraftTools() {
         <select
           value={lang}
           onChange={(e) => {
+            generation.current++;
             language(e.target.value);
             set("");
             notify("");
@@ -206,12 +208,16 @@ export function DraftTools() {
         >
           <option value="en">English</option>
           <option value="ms">Bahasa Melayu</option>
+          <option value="es">Español</option>
+          <option value="fr">Français</option>
+          <option value="hi">हिन्दी</option>
         </select>
       </label>
       <button
         className="back"
         type="button"
         onClick={async (e) => {
+          const request = ++generation.current;
           const f = new FormData(e.currentTarget.form!);
           const field = (k: string) => String(f.get(k) || "").trim();
           const a = field("animal"),
@@ -237,31 +243,31 @@ export function DraftTools() {
           notify(
             "Draft based on form fields. If available, add a clear, recent rights-cleared photo with an accurate description.",
           );
-          if (lang === "ms") {
-            set(
-              org +
-                " memerlukan RM " +
-                goal +
-                " untuk " +
-                a +
-                ". Pelan penjagaan (teks asal) · " +
-                purpose,
-            );
+          if (lang !== "en") {
+            const summaries: Record<string, string> = {
+              ms: `${org} memerlukan RM ${goal} untuk ${a}. Pelan penjagaan (teks asal)`,
+              es: `${org} solicita RM ${goal} para ${a}. Plan de cuidados (texto original)`,
+              fr: `${org} sollicite RM ${goal} pour ${a}. Plan de soins (texte original)`,
+              hi: `${org} को ${a} के लिए RM ${goal} की आवश्यकता है। देखभाल योजना (मूल पाठ)`,
+            };
+            set(summaries[lang] + " · " + purpose);
             notify(
-              "Malay summary with the original care plan. Full translation requires an installed on-device English–Malay model.",
+              "Partial translation. The original care plan is preserved unless an on-device English translation model for this language is installed.",
             );
             try {
               const translator = (
                   window as Window & { Translator?: TranslatorAPI }
                 ).Translator,
-                pair = { sourceLanguage: "en", targetLanguage: "ms" };
+                pair = { sourceLanguage: "en", targetLanguage: lang };
               if (
                 translator &&
                 (await translator.availability(pair)) === "available"
               ) {
                 const model = await translator.create(pair);
                 try {
-                  set(await model.translate(draft));
+                  const translation = await model.translate(draft);
+                  if (request !== generation.current) return;
+                  set(translation);
                   notify(
                     "On-device translation from the English draft. Verify names, meaning and amounts.",
                   );
@@ -270,6 +276,7 @@ export function DraftTools() {
                 }
               }
             } catch {
+              if (request !== generation.current) return;
               notify(
                 "Translation unavailable. The original care plan is preserved.",
               );
@@ -325,6 +332,7 @@ export function Journey({ c }: { c: Profile }) {
   return (
     <section className="reports">
       <strong>Rescue journey</strong>
+      <RecordSearch key={c.id} c={c} />
       <p>
         Approved {new Date(c.reviewed).toLocaleDateString()} ·{" "}
         {c.updates?.length || 0} published updates
@@ -485,5 +493,60 @@ export function Community({
         </article>
       ))}
     </main>
+  );
+}
+
+function RecordSearch({ c }: { c: Profile }) {
+  const [query, change] = useState("");
+  const terms = (s: string) =>
+    new Set(
+      s
+        .normalize("NFKC")
+        .toLowerCase()
+        .match(/[\p{L}\p{N}\p{M}]+/gu) ?? [],
+    );
+  const records = [
+    { source: "Care plan", text: c.purpose },
+    ...(c.updates || []).map((u, i) => ({
+      source:
+        "Approved update " +
+        (i + 1) +
+        " · " +
+        new Date(u.date).toLocaleDateString(),
+      text: u.text,
+    })),
+  ];
+  const words = [...terms(query)];
+  const results = words.length
+    ? records.filter((r) => {
+        const tokens = terms(r.text);
+        return words.every((w) => tokens.has(w));
+      })
+    : [];
+  return (
+    <details>
+      <summary>Find supporting details</summary>
+      <label>
+        Search approved records
+        <input
+          maxLength={120}
+          value={query}
+          onChange={(e) => change(e.target.value)}
+        />
+      </label>
+      <small>
+        Enter keywords to find exact words in the care plan and published
+        updates.
+      </small>
+      {query.trim() && !results.length && (
+        <p role="status">No matching approved record.</p>
+      )}
+      {results.map((r) => (
+        <blockquote key={r.source}>
+          {r.text}
+          <footer>Source · {r.source}</footer>
+        </blockquote>
+      ))}
+    </details>
   );
 }

@@ -3,7 +3,7 @@ from typing import Annotated
 from urllib.parse import unquote
 
 from fastapi import Body, Header, HTTPException
-from PIL import Image, ImageOps
+from PIL import Image, ImageOps, ImageStat
 
 """Private short-lived staging for fictional UTF-8 estimates."""
 
@@ -83,6 +83,23 @@ def normalize_picture(content, media):
         raise HTTPException(422, "Invalid or unsupported photo") from exc
 
 
+def photo_feedback(data):
+    hints = []
+    with Image.open(BytesIO(data)) as photo:
+        if min(photo.size) < 320:
+            hints.append("Try a larger original for a clearer preview.")
+        gray = photo.convert("L")
+        gray.thumbnail((256, 256))
+        stats = ImageStat.Stat(gray)
+        if stats.mean[0] < 45:
+            hints.append("The image is dark. Check visibility in softer daylight.")
+        elif stats.mean[0] > 220:
+            hints.append("The image is bright. Check for lost detail in highlights.")
+        if stats.stddev[0] < 18:
+            hints.append("Low contrast. Check that the subject stands out.")
+    return hints
+
+
 @router.put("/photos/{cid}")
 def photo(
     cid: UUID,
@@ -110,7 +127,7 @@ def photo(
     on conflict(campaign) do update set alt=excluded.alt,data=excluded.data,consented_at=now()""",
         (cid, alt, data),
     )
-    return row
+    return {**row, "suggestions": photo_feedback(data)}
 
 
 @router.get("/photos/{cid}")

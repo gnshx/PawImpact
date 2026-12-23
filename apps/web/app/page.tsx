@@ -1120,7 +1120,12 @@ export default function Page() {
                                   "Photo rejected. Refresh and use a still JPEG or PNG under 8 megapixels.",
                                 );
                               await load(keys!, "shelter");
-                              setNotice("Photo saved.");
+                              setNotice(
+                                [
+                                  "Photo saved.",
+                                  ...(await res.json()).suggestions,
+                                ].join(" "),
+                              );
                             });
                           }}
                         >
