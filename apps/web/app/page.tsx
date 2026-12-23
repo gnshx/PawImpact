@@ -6,6 +6,7 @@ import {
   Advice,
   DraftTools,
   Journey,
+  CampaignTranslation,
   Reports,
 } from "./Tools";
 import { Lab } from "./Lab";
@@ -1058,6 +1059,9 @@ export default function Page() {
                   )}
                   <h2>{c.animal}</h2>
                   {c.story && <p>{c.story}</p>}
+                  {role === "donor" && selected && !receipt && (
+                    <CampaignTranslation key={c.id} c={c} />
+                  )}
                   {c.deadline ? (
                     <small>
                       Deadline · {new Date(c.deadline).toLocaleString()}

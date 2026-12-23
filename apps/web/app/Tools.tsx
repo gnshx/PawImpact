@@ -185,6 +185,7 @@ type TranslatorAPI = {
 };
 export function DraftTools() {
   const generation = useRef(0);
+  const [download, allow] = useState(false);
   const [text, set] = useState(""),
     [note, notify] = useState(""),
     [lang, language] = useState("en");
@@ -213,6 +214,16 @@ export function DraftTools() {
           <option value="hi">हिन्दी</option>
         </select>
       </label>
+      {lang !== "en" && (
+        <label>
+          <input
+            type="checkbox"
+            checked={download}
+            onChange={(e) => allow(e.target.checked)}
+          />{" "}
+          Allow browser language pack download
+        </label>
+      )}
       <button
         className="back"
         type="button"
@@ -245,41 +256,31 @@ export function DraftTools() {
           );
           if (lang !== "en") {
             const summaries: Record<string, string> = {
-              ms: `${org} memerlukan RM ${goal} untuk ${a}. Pelan penjagaan (teks asal)`,
-              es: `${org} solicita RM ${goal} para ${a}. Plan de cuidados (texto original)`,
-              fr: `${org} sollicite RM ${goal} pour ${a}. Plan de soins (texte original)`,
-              hi: `${org} को ${a} के लिए RM ${goal} की आवश्यकता है। देखभाल योजना (मूल पाठ)`,
+              ms: `${org} memerlukan RM ${goal} untuk ${a}.`,
+              es: `${org} solicita RM ${goal} para ${a}.`,
+              fr: `${org} sollicite RM ${goal} pour ${a}.`,
+              hi: `${org} को ${a} के लिए RM ${goal} की आवश्यकता है।`,
             };
             set(summaries[lang] + " · " + purpose);
             notify(
               "Partial translation. The original care plan is preserved unless an on-device English translation model for this language is installed.",
             );
             try {
-              const translator = (
-                  window as Window & { Translator?: TranslatorAPI }
-                ).Translator,
-                pair = { sourceLanguage: "en", targetLanguage: lang };
-              if (
-                translator &&
-                (await translator.availability(pair)) === "available"
-              ) {
-                const model = await translator.create(pair);
-                try {
-                  const translation = await model.translate(draft);
-                  if (request !== generation.current) return;
-                  set(translation);
-                  notify(
-                    "On-device translation from the English draft. Verify names, meaning and amounts.",
-                  );
-                } finally {
-                  model.destroy();
-                }
-              }
-            } catch {
-              if (request !== generation.current) return;
-              notify(
-                "Translation unavailable. The original care plan is preserved.",
+              const [translated] = await translateFields(
+                [purpose],
+                "en",
+                lang,
+                download,
               );
+              if (request !== generation.current) return;
+              set(summaries[lang] + " " + translated);
+              notify("On-device translation. Verify details before saving.");
+            } catch (e) {
+              if (request === generation.current)
+                notify(
+                  "Partial translation. Original plan retained. " +
+                    (e instanceof Error ? e.message : ""),
+                );
             }
           }
         }}
@@ -558,6 +559,171 @@ function RecordSearch({ c }: { c: Profile }) {
           <footer>Source · {r.source}</footer>
         </blockquote>
       ))}
+    </details>
+  );
+}
+
+const languages = {
+  en: "English",
+  ms: "Bahasa Melayu",
+  es: "Español",
+  fr: "Français",
+  hi: "हिन्दी",
+};
+function LanguageOptions() {
+  return (
+    <>
+      {Object.entries(languages).map(([code, name]) => (
+        <option key={code} value={code}>
+          {name}
+        </option>
+      ))}
+    </>
+  );
+}
+
+async function translateFields(
+  fields: string[],
+  sourceLanguage: string,
+  targetLanguage: string,
+  download: boolean,
+) {
+  const api = (window as Window & { Translator?: TranslatorAPI }).Translator;
+  if (!api) throw Error("This browser has no on-device translator.");
+  const pair = { sourceLanguage, targetLanguage };
+  const state = await api.availability(pair);
+  if (state === "unavailable")
+    throw Error("This language pair is unavailable on this device.");
+  if (state !== "available" && !download)
+    throw Error(
+      "Enable the language pack download to translate on this device.",
+    );
+  const model = await api.create(pair);
+  try {
+    const out: string[] = [];
+    for (const text of fields) {
+      if (!text) {
+        out.push("");
+        continue;
+      }
+      const translated = await model.translate(text);
+      const numbers = (s: string) =>
+        JSON.stringify(s.match(/\p{N}+(?:[.,]\p{N}+)*/gu) || []);
+      if (!translated.trim() || numbers(text) !== numbers(translated))
+        throw Error(
+          "The translation was incomplete or changed a number. Read the original.",
+        );
+      out.push(translated);
+    }
+    return out;
+  } finally {
+    model.destroy();
+  }
+}
+
+export function CampaignTranslation({
+  c,
+}: {
+  c: Profile & { beneficiary: string; story: string; milestones: Line[] };
+}) {
+  const [from, source] = useState("en"),
+    [to, target] = useState("es"),
+    [download, allow] = useState(false),
+    [busy, wait] = useState(false),
+    [note, notify] = useState(""),
+    [result, set] = useState<string[]>([]);
+  const fields = [
+    c.purpose,
+    c.story,
+    ...c.milestones.map((m) => m.label),
+    ...(c.updates || []).map((u) => u.text),
+  ];
+  return (
+    <details className="reports">
+      <summary>Translate this campaign</summary>
+      <p>
+        Choose the language of the original text. Translation runs on your
+        device. Check the original for medical details and names.
+      </p>
+      <label>
+        Original language
+        <select
+          disabled={busy}
+          value={from}
+          onChange={(e) => {
+            source(e.target.value);
+            set([]);
+            notify("");
+          }}
+        >
+          <LanguageOptions />
+        </select>
+      </label>
+      <label>
+        Reading language
+        <select
+          disabled={busy}
+          value={to}
+          onChange={(e) => {
+            target(e.target.value);
+            set([]);
+            notify("");
+          }}
+        >
+          <LanguageOptions />
+        </select>
+      </label>
+      <label>
+        <input
+          type="checkbox"
+          checked={download}
+          onChange={(e) => allow(e.target.checked)}
+        />{" "}
+        Allow browser language pack download
+      </label>
+      <button
+        type="button"
+        disabled={busy || from === to}
+        onClick={async () => {
+          wait(true);
+          notify("");
+          set([]);
+          try {
+            set(await translateFields(fields, from, to, download));
+            notify("Machine translation · original text remains visible.");
+          } catch (e) {
+            notify(e instanceof Error ? e.message : "Translation unavailable.");
+          } finally {
+            wait(false);
+          }
+        }}
+      >
+        {busy ? "Preparing translation…" : "Translate full campaign"}
+      </button>
+      <p role="status">{note}</p>
+      {result.length > 0 && (
+        <article lang={to}>
+          <strong>
+            {c.animal} · {c.beneficiary}
+          </strong>
+          <p>
+            {money(c.raised)} / {money(c.goal)}
+          </p>
+          <p>{result[0]}</p>
+          <p>{result[1]}</p>
+          {c.milestones.map((m, i) => (
+            <p key={i}>
+              {result[i + 2]} · {money(m.amount)}
+            </p>
+          ))}
+          {c.updates?.map((u, i) => (
+            <p key={i}>
+              {new Date(u.date).toLocaleDateString(to)} ·{" "}
+              {result[i + 2 + c.milestones.length]}
+            </p>
+          ))}
+        </article>
+      )}
     </details>
   );
 }

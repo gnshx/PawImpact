@@ -34,6 +34,36 @@ for (const width of [360, 768, 1440]) {
     await click("Discover");
     await click("View care plan");
     if (width === 360) {
+      await page.getByText("Translate this campaign").click();
+      await page.evaluate(() =>
+        Object.defineProperty(window, "Translator", {
+          configurable: true,
+          value: {
+            availability: async () => "available",
+            create: async () => ({
+              translate: async () => "Comidas de recuperación",
+              destroy: () => {},
+            }),
+          },
+        }),
+      );
+      await click("Translate full campaign");
+      await expect(page.getByText("Comidas de recuperación")).toBeVisible();
+      await page.evaluate(() =>
+        Object.defineProperty(window, "Translator", {
+          configurable: true,
+          value: {
+            availability: async () => "available",
+            create: async () => ({
+              translate: async () => "900 meals",
+              destroy: () => {},
+            }),
+          },
+        }),
+      );
+      await click("Translate full campaign");
+      await expect(page.getByText(/changed a number/)).toBeVisible();
+      await page.getByText("Translate this campaign").click();
       await page.getByText("Find supporting details").click();
       const search = page.getByLabel("Search approved records");
       await search.fill("meals");
