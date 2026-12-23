@@ -21,7 +21,15 @@ for notebook in ("ml/allocation.ipynb", "ml/milestones.ipynb"):
 words = len(Path("docs/writeup.md").read_text().split())
 assert 0 < words <= 1500
 print("Writeup words", words)
-for name in ("cover", "review", "matching", "discovery", "receipt"):
+for name in (
+    "cover",
+    "review",
+    "matching",
+    "discovery",
+    "receipt",
+    "planner",
+    "awards",
+):
     image = Path(f"docs/gallery/{name}.png").read_bytes()
     assert image.startswith(b"\x89PNG\r\n\x1a\n")
     width, height = struct.unpack(">II", image[16:24])

@@ -15,7 +15,15 @@ items = [
     "artifacts/media/PawImpact.mp4",
     *(
         f"docs/gallery/{name}.png"
-        for name in ("cover", "review", "matching", "discovery", "receipt")
+        for name in (
+            "cover",
+            "review",
+            "matching",
+            "discovery",
+            "receipt",
+            "planner",
+            "awards",
+        )
     ),
 ]
 target = Path("artifacts/PawImpact-release-review.zip")

@@ -25,3 +25,19 @@ Sponsor → Fundraising intelligence lab uses 40 paired daily trials, seed 716. 
 [Run the self-contained notebook](../ml/milestones.ipynb) or execute `python -m ml.longitudinal`. [Rolling results](longitudinal.json). Seeds 900–999 represent 100 paired 14-day histories per configuration with 36 campaigns. A request can arrive with probability 0.3 per eligible day in week one and 0.6 in week two. Deadlines vary from days 2 through 14. Unfinished costs have an independent 8% chance of increasing RM2.50 per active day. Daily capacity is RM10 per case across both funds. Grants above zero must reach RM1 or finish a smaller residual. Unspent budgets expire daily. Compare a RM30 unrestricted daily fund with RM15 unrestricted followed by RM15 restricted to even IDs. The deadline variant raises same-day weights by two up to five. The study cannot separate the effects of fund splitting and restricted eligibility.
 
 With one fund, A1 completed 7.79 of 36 items on average compared with A3's 3.67. A3 used only 6.75% of budget because it cannot make progress toward a cost above the daily cap. A2 left 4.36 cases with no funding versus 13.22 for A1. Jain's index on cumulative payouts increased from 0.4894 to 0.5801. Equal money does not establish equitable outcomes. With split funds the deadline variant averaged 3.60 completions versus 3.59 for A4. Do not infer a meaningful improvement from that small difference. No ranking change follows from these synthetic scenarios.
+
+## Live comparison and monthly viability
+
+The [public lab](https://pawimpact-brown.vercel.app) and [notebook](../ml/milestones.ipynb) use the same simulator. Five cases with costs of RM15, RM30, RM10, RM45 and RM20 repeat across 40 independent simulated days. The daily budget and per-request ceiling are both RM50. Partial grants start at RM1. Each case has rate 3 per day and only the first request counts. The RNG starts at seed 716. The lab displays the [first day's awards](gallery/awards.png) so a reviewer can check the budget and the distribution across requests.
+
+| Policy | Mean fully covered items per day |
+|---|---:|
+| Arrival order | 1.775 |
+| Constrained max-min | 1.025 |
+| Most completions | 2.875 |
+| Highest priority weight | 2.025 |
+| Adaptive reserve | 1.525 |
+
+The completion optimizer covered more items than arrival order in 33 paired trials and tied in seven. It left 1.875 requests without awards and RM6.75 unspent on average. The objective and full-batch information give it an advantage. The gain cannot be read as additional donations. A separate comparison in the notebook gives a counterexample with rolling caps.
+
+The [monthly planner](gallery/planner.png) asks a separate question about how much of a sponsor commitment is usable. At RM20 per donor with a 3% direct-gift fee, the donor contribution after processing is RM19.40. With a RM10 matching ceiling per gift, RM250 budget and RM50 infrastructure, the illustrative net for n donors is 19.40n + min(10n, 250) − 50 MYR. Two gifts cover infrastructure under these assumptions. Reaching the RM920 net of 50 unmatched gifts requires 38 matched gifts. Change the inputs to test a specific proposal. The rate is a hypothetical planning assumption. No sponsor commitment or donor response was observed.

@@ -101,3 +101,9 @@ All nine bot journeys passed against the new public deployment in 2.8 minutes. T
 The runtime dependency audit on December 23 flagged [CVE-2026-137940](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9) for Pillow 13.0.0. The audit reported no fixed version. The service does not call the affected ImageMath operators. The upload decoder explicitly permits JPEG and PNG. The photo test includes a TIFF labeled as PNG. Keep the finding open for a patched package and recheck any changes to accepted formats or image arithmetic.
 
 Vercel project meters over 30 days ending December 23 at 05:12 UTC reported 2,424 CDN requests, 1,548 function invocations, 59.12 active CPU seconds and 0.01536 GB of data transfer. The CLI listed overages as blocked. These figures measure usage only. Neon billing and total invoiced cost remain unverified.
+
+## December 23 · Sponsor viability and evidence
+
+The [deployed application](https://pawimpact-brown.vercel.app) runs f814cf7. The [evaluation guide](public-demo.md#three-ways-to-evaluate-pawimpact) covers a monthly sponsor brief, paired allocation comparisons and an editable synthetic case. All 44 backend tests and ten local browser journeys passed. The deployed lab exactly reproduced the local results for default inputs, a RM5 cap, zero arrivals and a RM5 budget. No fund was activated by the comparison. The [notebook](../ml/milestones.ipynb) executed with the application simulator and sponsor sensitivity calculation.
+
+The latest H.264 recording includes the monthly planner and per-request comparison. Duration 152.92 seconds. SHA256 92c01ed0f4a529114b5d8d6c650945ccc003f24c74be372bc76cd35bdbf30044. Release validation checked the full decode, seven gallery images, two notebooks and 1,449-word writeup. The local review archive contains eleven attachments and their checksums. These replace the earlier media and archive. No external entry was submitted.

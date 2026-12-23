@@ -59,15 +59,9 @@ try {
   );
   await access.click();
   await click("Start a fundraiser");
-  await type("Animal name", "Clover");
-  await type(
-    "Care plan",
-    "Two weeks of recovery meals for Clover at the shelter.",
-  );
-  await type(
-    "Private estimate",
-    "Fictional quote for 14 meal packs, RM 100 total.",
-  );
+  await page.getByText("Try a fictional case").click();
+  await click("Load Clover’s meal plan");
+  await page.getByLabel("Care plan").scrollIntoViewIfNeeded();
   await say("The shelter sets a MYR goal and provides a private estimate.");
   await page.getByText("Shelter Copilot · draft from facts").click();
   await click("Prepare draft");
@@ -92,6 +86,23 @@ try {
   );
   await click("Record decision");
   await click("Sponsor");
+  await click("Plan a month of matching");
+  await page
+    .locator(".impact")
+    .evaluate((el) => el.scrollIntoView({ block: "start" }));
+  await shot("planner");
+  await say(
+    "With 50 hypothetical donors, a capped RM250 match raises the monthly net from RM920 to RM1,170.",
+    7200,
+  );
+  await page
+    .getByText("What if fewer people give?")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await say(
+    "At 38 donors the match still beats the original net. At 37 it falls short. No donor growth is assumed.",
+    7200,
+  );
+  await click("Hide monthly planner");
   const lab = page.getByText("Fundraising intelligence lab");
   await lab.click();
   await button("Compare five policies").click();
@@ -100,6 +111,15 @@ try {
   await result.evaluate((el) => el.scrollIntoView({ block: "center" }));
   await say(
     "Compare five policies on the same synthetic arrivals. Checkout stays in arrival order.",
+    6500,
+  );
+  await page.getByText("Inspect the first simulated day").click();
+  await page
+    .locator(".allocations")
+    .evaluate((el) => el.scrollIntoView({ block: "center" }));
+  await shot("awards");
+  await say(
+    "Each column uses the same budget. Checkmarks show fully funded items. Partial awards can still help.",
     6500,
   );
   await lab.click();
