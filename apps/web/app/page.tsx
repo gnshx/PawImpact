@@ -170,6 +170,7 @@ export default function Page() {
   const [guest, setGuest] = useState(""),
     [sort, setSort] = useState("recommended"),
     [filter, setFilter] = useState("All");
+  const [approved, setApproved] = useState(false);
   const [member, setMember] = useState<Role | null>(null);
   const checkoutKey = member ? "pilot-receipt" : "checkout-v2" + guest;
   const [keys, setKeys] = useState<Keys>(),
@@ -291,6 +292,8 @@ export default function Page() {
           JSON.parse(pilot);
         setRole(r);
         setMember(r);
+        if (r === "sponsor")
+          setApproved((await api("accounts/sponsor", token)).approved);
         k = { donor: "", reviewer: "", shelter: "", sponsor: "", [r]: token };
         await load(k, r);
         setKeys(k);
@@ -780,6 +783,29 @@ export default function Page() {
           {role === "sponsor" && (
             <>
               <h1>Matching fund</h1>
+              {member === "sponsor" && (
+                <section className="reports">
+                  <h2>Pilot sponsor review</h2>
+                  <p>
+                    {approved
+                      ? "Approved for simulated fund activation."
+                      : "Awaiting operator approval. You can preview allocations while the operator checks your organization and authorization."}
+                  </p>
+                  <button
+                    className="back"
+                    onClick={() =>
+                      run(async () =>
+                        setApproved(
+                          (await api("accounts/sponsor", keys!.sponsor))
+                            .approved,
+                        ),
+                      )
+                    }
+                  >
+                    Refresh approval
+                  </button>
+                </section>
+              )}
               {!standalone && (
                 <Reports sponsor load={() => api("insights", keys!.sponsor)} />
               )}
@@ -925,7 +951,9 @@ export default function Page() {
                       ))}
                     </section>
                   )}
-                  <button>Activate simulated fund</button>
+                  <button disabled={member === "sponsor" && !approved}>
+                    Activate simulated fund
+                  </button>
                 </form>
               )}
             </>

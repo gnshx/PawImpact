@@ -23,3 +23,15 @@ Run `python3 scripts/prepare_semantic.py` before local testing. It verifies SHA-
 ## On-device translation
 
 Open Translate this campaign in a donor care plan. Choose the original language and reading language from English, Malay, Spanish, French and Hindi. The same browser service translates the shelter's English care plan for draft generation. If a pack is available for download, the operator can opt in before requesting translation. Device support varies by language pair. An unavailable pack leaves the original visible. Campaign translation covers the plan, story, budget labels and approved updates. Amounts, animal and beneficiary fields stay outside translation. A numeric mismatch in translated prose suppresses the translated copy. The browser test uses a controlled translator stub to check rendering and rejection of altered numbers. It does not measure linguistic quality.
+
+## Operator recovery and sponsor decisions
+
+Use the database owner environment with the intended workspace and schema. Never grant the hosted API permission to write operator_actions or sponsor_approved. Keep verification records outside the sandbox. Use a unique UUID from the review record for each action.
+
+```sh
+uv run --env-file .env python -m scripts.manage_pilot ROOM_UUID ROLE ACTION REVIEW_UUID
+```
+
+For a lost passkey independently confirm control of the original invitation channel and assigned role before choosing `recover`. Recovery immediately invalidates that role's login, pending registration challenges and old passkey, then writes a single-use code in the ignored invitations directory. A replacement sponsor must be approved again. No automatic email is sent.
+
+Private sponsors must enroll before the operator can `approve` them. Check organization identity, authority of the representative and agreed restrictions through an independent channel. Use only synthetic scenarios for the bot pilot. Select Refresh approval in the sponsor panel. A `suspend` decision prevents new fund activation. Previously committed simulated funds remain subject to their existing deadlines and restrictions. Decisions carry an external record reference. They do not perform bank verification, Stripe onboarding or legal due diligence.

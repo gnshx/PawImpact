@@ -152,3 +152,14 @@ def logout(conn: DB, user: Actor, authorization: str = Header("")):
         (digest(authorization[7:]),),
     )
     return {"signed_out": True}
+
+
+@router.get("/sponsor")
+def sponsor_status(conn: DB, user: Actor):
+    check(user["role"] == "sponsor", "Role denied", 403)
+    row = conn.execute(
+        "select sponsor_approved from memberships where room=%s and role='sponsor'",
+        (user["room"],),
+    ).fetchone()
+    check(row, "Managed workspace required", 403)
+    return {"approved": row["sponsor_approved"]}

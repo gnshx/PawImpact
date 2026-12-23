@@ -28,6 +28,15 @@ class Fund(Input):
 @router.post("/sponsor/funds")
 def activate(data: Fund, conn: DB, user: Actor):
     require(user, "sponsor")
+    review = conn.execute(
+        "select sponsor_approved from memberships where room=%s and role='sponsor' for share",
+        (user["room"],),
+    ).fetchone()
+    check(
+        not review or review["sponsor_approved"],
+        "Operator approval required for this pilot sponsor",
+        403,
+    )
     check(data.cap <= data.budget, "Cap exceeds budget", 422)
     row = conn.execute(
         "insert into funds(room,budget,available,cap,campaign_cap,ratio,category,expires) values(%s,%s,%s,%s,%s,%s,%s,now()+%s*interval '1 hour') on conflict do nothing returning available",
