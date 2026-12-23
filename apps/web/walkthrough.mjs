@@ -124,6 +124,14 @@ try {
     5700,
   );
   await click("View care plan");
+  const translate = page.getByText("Translate this campaign");
+  await translate.click();
+  await button("Translate full campaign").scrollIntoViewIfNeeded();
+  await say(
+    "Supported browsers translate on device. The original plan and amounts remain visible.",
+    5200,
+  );
+  await translate.click();
   await click("Follow updates");
   await button("Unfollow").waitFor();
   await say(
@@ -147,6 +155,18 @@ try {
   await page.evaluate(() => window.scrollTo(0, document.body.scrollHeight));
   await page.getByText(/RM 30.00 confirmed/).waitFor();
   await say("The shelter sees the same RM 30 and a remaining gap of RM 70.");
+  await page.getByText("Share an update").click();
+  await page.getByText("Copilot · cite a reviewed record").click();
+  await type("Topic keywords", "food");
+  await click("Find sources");
+  await page
+    .getByText(/Related words/)
+    .first()
+    .scrollIntoViewIfNeeded();
+  await say(
+    "Searching for food also finds meals. The Copilot labels the match and quotes the reviewed source.",
+    6300,
+  );
   await page.reload();
   await click("Simulate full refund");
   await page.getByText(/Simulation refunded/).waitFor();

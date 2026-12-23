@@ -117,6 +117,9 @@ def test_photo():
         )
 
     assert put(b"bad").status_code == 422
+    disguised = BytesIO()
+    Image.new("RGB", (32, 32)).save(disguised, format="TIFF")
+    assert put(disguised.getvalue()).status_code == 422
     data = BytesIO()
     Image.new("RGB", (64, 64)).save(data, format="PNG")
     assert put(data.getvalue(), False).status_code == 422

@@ -1,5 +1,13 @@
 import AxeBuilder from "@axe-core/playwright";
-import { test, expect } from "@playwright/test";
+import { test, expect, type Page } from "@playwright/test";
+async function auditScreen(page: Page) {
+  const result = await new AxeBuilder({ page })
+    .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
+    .analyze();
+  expect(
+    result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
+  ).toEqual([]);
+}
 for (const width of [360, 768, 1440]) {
   test("Synthetic rescue at " + width, async ({ page }) => {
     await page.setViewportSize({ width, height: 800 });
@@ -49,6 +57,7 @@ for (const width of [360, 768, 1440]) {
       );
       await click("Translate full campaign");
       await expect(page.getByText("Comidas de recuperación")).toBeVisible();
+      await auditScreen(page);
       await page.evaluate(() =>
         Object.defineProperty(window, "Translator", {
           configurable: true,
@@ -80,6 +89,7 @@ for (const width of [360, 768, 1440]) {
     await expect(page.getByText(/Estimated match RM 10/)).toBeVisible();
     await click("Confirm simulation");
     await expect(page.getByText(/Total RM 30/)).toBeVisible();
+    if (width === 360) await auditScreen(page);
     await click("Replay confirmation");
     await click("Sponsor");
     await expect(page.getByText("RM 40.00 available")).toBeVisible();
@@ -138,6 +148,7 @@ test("Evidence and draft revisions", async ({ page }) => {
   await expect(page.getByLabel("Factual update")).toHaveValue(
     /Reviewed plan.*Care supplies/,
   );
+  await auditScreen(page);
   await page.getByLabel("Factual update").fill("Synthetic supplies delivered");
   await click("Send to reviewer");
   await click("Review");
@@ -168,12 +179,7 @@ test("Mobile keyboard and accessible role entry screens", async ({ page }) => {
     await page.keyboard.press("Enter");
     await expect(button).toHaveAttribute("aria-pressed", "true");
     await expect(button).toBeEnabled();
-    const result = await new AxeBuilder({ page })
-      .withTags(["wcag2a", "wcag2aa", "wcag21aa"])
-      .analyze();
-    expect(
-      result.violations.map((v) => [v.id, v.nodes.map((n) => n.target)]),
-    ).toEqual([]);
+    await auditScreen(page);
   }
 });
 

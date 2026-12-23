@@ -92,4 +92,12 @@ The public sandbox runs application checkpoint b3306a1. All 44 API tests and nin
 
 The hosted check workflow runs daily at 04:37 UTC and on manual dispatch. It makes only read requests and checks anonymous denial, sandbox readiness and security headers. A successful manual probe does not establish uptime or confirm billing. Review Actions for scheduled results.
 
-Run `uv run --locked python scripts/package_review.py` to validate the local 114.48-second walkthrough from caf7085 and prepare artifacts/PawImpact-release-review.zip. That recording predates the latest semantic and photo features. The allowlist contains five screenshots, two source notebooks, the updated 1,362-word writeup and the video. An additional checksums file identifies each entry. This is a local review archive. No Kaggle publication, external attachment verification or live payment activation occurred.
+Run `uv run --locked python scripts/package_review.py` to validate the local 127.2-second walkthrough from b3306a1 and prepare artifacts/PawImpact-release-review.zip. This recording includes semantic source retrieval and the translation panel. Video SHA256 46c070d3cdff25ee5485a15e162b1a983a141ead2cc231654842d1e4d3e46b50. The allowlist contains five screenshots, two source notebooks, the updated 1,362-word writeup and the video. An additional checksums file identifies each entry. This is a local review archive. No Kaggle publication, external attachment verification or live payment activation occurred.
+
+### Hosted and dependency checks
+
+All nine bot journeys passed against the new public deployment in 2.8 minutes. Two additional local journeys checked the open translation panel, receipt and cited-update editor with axe using WCAG 2 A, AA and 2.1 AA rules. The translation adapter used controlled responses. The results do not establish linguistic accuracy or comprehensive accessibility conformance.
+
+The runtime dependency audit on December 23 flagged [CVE-2026-137940](https://osv.dev/vulnerability/GHSA-rr9w-vmjp-9cg9) for Pillow 13.0.0. The audit reported no fixed version. The service does not call the affected ImageMath operators. The upload decoder explicitly permits JPEG and PNG. The photo test includes a TIFF labeled as PNG. Keep the finding open for a patched package and recheck any changes to accepted formats or image arithmetic.
+
+Vercel project meters over 30 days ending December 23 at 05:12 UTC reported 2,424 CDN requests, 1,548 function invocations, 59.12 active CPU seconds and 0.01536 GB of data transfer. The CLI listed overages as blocked. These figures measure usage only. Neon billing and total invoiced cost remain unverified.
