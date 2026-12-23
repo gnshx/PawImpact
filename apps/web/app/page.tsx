@@ -72,6 +72,7 @@ type Fund = {
   expires: string;
 };
 type Receipt = {
+  stripe_test?: boolean;
   terms?: Pick<Fund, "cap" | "ratio" | "category" | "campaign_cap" | "expires">;
   returned_at?: string;
   posted?: string;
@@ -237,6 +238,15 @@ export default function Page() {
   }
   const [community, setCommunity] = useState("");
   useEffect(() => {
+    if (location.search === "?stripe=return") {
+      const saved = sessionStorage.getItem("stripe-guest");
+      window.history.replaceState(
+        null,
+        "",
+        saved && /^[a-f0-9-]{36}$/i.test(saved) ? "/#share=" + saved : "/",
+      );
+      sessionStorage.removeItem("stripe-guest");
+    }
     const reload = () => location.reload();
     window.addEventListener("hashchange", reload);
     if (!standalone && location.hash.startsWith("#community=")) {
@@ -1301,29 +1311,81 @@ export default function Page() {
                           {money(receipt.amount + receipt.matched)}
                         </p>
                       )}
-                      {receipt.status === "confirmed" && (
-                        <button
-                          className="back"
-                          onClick={() => simulate("refund")}
-                        >
-                          Simulate full refund
-                        </button>
-                      )}
-                      {receipt.status === "pending" && (
-                        <button
-                          className="back"
-                          onClick={() => simulate("decline")}
-                        >
-                          Simulate decline
-                        </button>
-                      )}
-                      {["confirmed", "pending"].includes(receipt.status) && (
-                        <button onClick={() => simulate()}>
-                          {receipt.status === "pending"
-                            ? "Confirm simulation"
-                            : "Replay confirmation"}
-                        </button>
-                      )}
+                      {receipt.stripe_test ? (
+                        <>
+                          <p>
+                            Stripe sandbox · Use a test card only. A verified
+                            payment event updates this receipt. A cancelled
+                            checkout remains pending until expiry.
+                          </p>
+                          {receipt.status === "pending" && (
+                            <>
+                              <button
+                                onClick={() =>
+                                  run(async () => {
+                                    const session = await api(
+                                      "stripe/checkout/" + receipt.id,
+                                      keys!.donor,
+                                      {},
+                                    );
+                                    sessionStorage.setItem(
+                                      "stripe-guest",
+                                      guest,
+                                    );
+                                    location.assign(session.url);
+                                  })
+                                }
+                              >
+                                Open Stripe test checkout
+                              </button>
+                              <button
+                                className="back"
+                                onClick={() =>
+                                  run(() =>
+                                    reopen(
+                                      receipt.id,
+                                      selected!.id,
+                                      keys!,
+                                      checkoutKey,
+                                    ),
+                                  )
+                                }
+                              >
+                                Refresh payment status
+                              </button>
+                            </>
+                          )}
+                        </>
+                      ) : (
+                        <>
+                          {" "}
+                          {receipt.status === "confirmed" && (
+                            <button
+                              className="back"
+                              onClick={() => simulate("refund")}
+                            >
+                              Simulate full refund
+                            </button>
+                          )}
+                          {receipt.status === "pending" && (
+                            <button
+                              className="back"
+                              onClick={() => simulate("decline")}
+                            >
+                              Simulate decline
+                            </button>
+                          )}
+                          {["confirmed", "pending"].includes(
+                            receipt.status,
+                          ) && (
+                            <button onClick={() => simulate()}>
+                              {receipt.status === "pending"
+                                ? "Confirm simulation"
+                                : "Replay confirmation"}
+                            </button>
+                          )}
+                        </>
+                      )}{" "}
                     </>
                   )}
                   {selected && (!guest || receipt) && (

@@ -6,6 +6,7 @@ dependencies = [
     "fastapi>=0.168.3",
     "pillow>=13.0.0",
     "psycopg[binary]>=3.3.10",
+    "stripe>=17.2.0",
     "uvicorn>=0.58.0",
 ]
 

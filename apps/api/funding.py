@@ -1,6 +1,7 @@
 """Local simulator. Each intent has one provider event ID and a scoped donor owner."""
 
 import hmac
+import os
 import secrets
 from typing import Annotated, Literal
 from uuid import UUID
@@ -107,7 +108,7 @@ def owned(conn, user, iid):
 
 def receipt(conn, room, iid):
     row = conn.execute(
-        """select id,status,amount,estimate,matched,campaign,expires,posted,(select created from refunds where intent=id) refunded_at,
+        """select id,stripe_test,status,amount,estimate,matched,campaign,expires,posted,(select created from refunds where intent=id) refunded_at,
     (select recorded from simulated_returns where intent=id) returned_at,
     (select json_build_object('ratio',f.ratio,'category',f.category,'cap',f.cap,'campaign_cap',f.campaign_cap,'expires',f.expires) from funds f where f.room=intents.room) terms from intents
     left join postings on intent=id where room=%s and id=%s""",
@@ -145,7 +146,7 @@ def intent(
     )
     estimate = match(conn, room, data.amount, row)
     iid = conn.execute(
-        "insert into intents(room,campaign,request_key,amount,estimate,supporter) values(%s,%s,%s,%s,%s,%s) returning id",
+        "insert into intents(room,campaign,request_key,amount,estimate,supporter,stripe_test) values(%s,%s,%s,%s,%s,%s,%s) returning id",
         (
             room,
             data.campaign,
@@ -153,6 +154,7 @@ def intent(
             data.amount,
             estimate,
             user["supporter"],
+            os.getenv("PAW_STRIPE_TEST") == "1",
         ),
     ).fetchone()["id"]
     return receipt(conn, room, iid)
@@ -226,6 +228,10 @@ def settle(conn, room, iid, amount, signature):
 def simulate(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
     owned(conn, user, iid)
+    check(
+        not receipt(conn, user["room"], iid)["stripe_test"],
+        "Stripe checkout requires provider confirmation",
+    )
     room = user["room"]
     amount = receipt(conn, room, iid)["amount"]
     return settle(conn, room, iid, amount, sign(f"{iid}:MYR:{amount}"))
@@ -235,6 +241,10 @@ def simulate(iid: UUID, conn: DB, user: Actor):
 def refund(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
     owned(conn, user, iid)
+    check(
+        not receipt(conn, user["room"], iid)["stripe_test"],
+        "Stripe checkout requires provider confirmation",
+    )
     room = user["room"]
     item = conn.execute(
         """select campaign,status,direct,matched from intents left join postings on intent=id
@@ -264,6 +274,10 @@ def refund(iid: UUID, conn: DB, user: Actor):
 def decline(iid: UUID, conn: DB, user: Actor):
     require(user, "donor")
     owned(conn, user, iid)
+    check(
+        not receipt(conn, user["room"], iid)["stripe_test"],
+        "Stripe checkout requires provider confirmation",
+    )
     room = user["room"]
     item = conn.execute(
         "select status from intents where room=%s and id=%s for update", (room, iid)

@@ -3,6 +3,7 @@ import os
 
 from fastapi import Header
 
+from .checkout import router as checkout_router
 from .database import hosted
 from .funding import router
 from .hosting import Hosted
@@ -17,6 +18,7 @@ from .worker import router as background
 from .worker import tick
 
 app.include_router(router)
+app.include_router(checkout_router)
 app.include_router(lab)
 app.include_router(insights)
 app.include_router(storage_router)
