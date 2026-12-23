@@ -1,0 +1,7 @@
+# Advisory blur detection
+
+Run `uv run --locked python -m ml.focus_study`. Fit uses seed 772, 240 generated patterns and two JPEG variants per pattern. Positive examples have Gaussian blur radius 1.6–3.5 pixels. Negative examples use 0–0.8. Logistic regression uses log ratios of edge energy before and after smoothing and relative to contrast. The initial model missed a blurred checkerboard. Adding high-frequency patterns to the training generator corrected that regression. The server uses the three fitted coefficients in apps/api/focus.py. Tiny and low-contrast previews abstain.
+
+The evaluation uses the first 100 training-split previews of [Oxford-IIIT Pet](https://huggingface.co/datasets/timm/oxford-iiit-pet), default configuration, revision 089695c834a7deb60505b7cc506672db1c31a6aa. Save the image bytes for rows 0–99 as artifacts/blur/0.jpg through 99.jpg. The SHA-256 of the concatenated binary SHA-256 digests in row order is 75407a9483cc36bd9936b65099c0ae3d50e6d3a7d0d2506125ea58a62a0d9dd8. No pet photos were used to fit weights or included in the release.
+
+At a maximum edge of 256 pixels the detector flagged 100 of 100 radius-2 blurred copies and 1 of 100 original previews after JPEG re-encoding. These are paired artificial degradation checks reused during development. Original sharpness is unknown. Do not infer accuracy for naturally blurry photos, animal condition or fundraising potential. Warnings never block publication or affect rankings.

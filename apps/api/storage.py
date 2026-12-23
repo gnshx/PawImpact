@@ -11,6 +11,7 @@ from uuid import UUID
 
 from fastapi import APIRouter, Request, Response
 
+from .focus import likely_blur
 from .main import DB, Actor, check, require
 
 router = APIRouter(prefix="/v1/assets")
@@ -91,6 +92,8 @@ def photo_feedback(data):
         gray = photo.convert("L")
         gray.thumbnail((256, 256))
         stats = ImageStat.Stat(gray)
+        if likely_blur(gray):
+            hints.append("Possible blur. Check focus at full size or choose a sharper photo.")
         if stats.mean[0] < 45:
             hints.append("The image is dark. Check visibility in softer daylight.")
         elif stats.mean[0] > 220:

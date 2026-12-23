@@ -295,3 +295,18 @@ def test_semantic_fallback():
     assert retrieve("meals", [*records, {"text": "meals"}]) == [{"text": "meals"}]
     for query in ("diagnosis", "surgery", "not food", "food 500", "meals medication"):
         assert retrieve(query, records) == []
+
+
+def test_focus_guardrails():
+    from PIL import Image, ImageFilter
+
+    from apps.api.focus import likely_blur
+
+    pattern = Image.new("L", (256, 192))
+    pattern.putdata(
+        [255 * ((x // 12 + y // 12) % 2) for y in range(192) for x in range(256)]
+    )
+    assert not likely_blur(pattern)
+    assert likely_blur(pattern.filter(ImageFilter.GaussianBlur(3)))
+    assert not likely_blur(Image.new("L", (128, 128), 128))
+    assert not likely_blur(pattern.resize((64, 64)))
