@@ -36,7 +36,7 @@ In Shelter, provide a fictional animal, beneficiary, plan and amount before prep
 
 Generate a report in Shelter or Sponsor for a rolling seven-day window. The public exercise lasts at most 24 hours, so only the available history contributes. A budget line described as covered means that cumulative net funding reaches its position in the listed budget. No purchase or treatment is implied.
 
-Create a donor link for each approved case. Filter the shelter list and open Share community page to review the included names before copying the link. Up to ten donor links appear in the URL fragment. Treat the entire URL as shareable access to those cases. The challenge counts cases with at least one confirmed, unreversed match, including earlier gifts. Refresh after a reversal or revocation. A sponsor here is a simulated role. Following stores the latest update marker in that browser tab only. No emails or recurring charges are sent.
+Create a donor link for each approved case. Filter the shelter list and open Share community page to review the included names before copying the link. Up to ten donor links appear in the URL fragment. Treat the entire URL as shareable access to those cases. The challenge counts cases with at least one confirmed, unreversed match, including earlier gifts. Refresh after a reversal or revocation. A sponsor here is a simulated role. Shared-link visitors follow in their tab. Workspace donors have a persistent in-app inbox until the exercise expires. No emails or recurring charges are sent.
 
 In Sponsor open the fundraising intelligence lab to compare five policies. The trials are synthetic. Only arrival order operates at checkout. See [milestone methods](milestones.md) and [rolling results](longitudinal.json).
 

@@ -44,3 +44,4 @@ grant delete on campaigns,evidence_objects to pawimpact_runtime;
 grant execute on function pawimpact_web.purge_demo() to pawimpact_runtime;
 grant insert,delete on ceremonies to pawimpact_runtime;
 grant update(invite,credential,public_key,counter) on memberships to pawimpact_runtime;
+grant insert,update,delete on follows to pawimpact_runtime;

@@ -324,7 +324,13 @@ type Profile = {
   purpose: string;
   share_id?: string;
 };
-export function Journey({ c }: { c: Profile }) {
+export function Journey({
+  c,
+  account,
+}: {
+  c: Profile;
+  account?: React.ReactNode;
+}) {
   const key = "follow:" + c.id;
   const [seen, setSeen] = useState<string | null>(null);
   useEffect(() => setSeen(sessionStorage.getItem(key)), [key]);
@@ -337,38 +343,43 @@ export function Journey({ c }: { c: Profile }) {
         Approved {new Date(c.reviewed).toLocaleDateString()} ·{" "}
         {c.updates?.length || 0} published updates
       </p>
-      {seen && latest !== seen && (
-        <p role="status">New update since you last checked.</p>
-      )}
-      <button
-        className="back"
-        onClick={() => {
-          if (seen) {
-            sessionStorage.removeItem(key);
-            setSeen(null);
-          } else {
-            sessionStorage.setItem(key, latest);
-            setSeen(latest);
-          }
-        }}
-      >
-        {seen ? "Unfollow" : "Follow in this tab"}
-      </button>
-      {seen && (
-        <small>
-          Reopen this case to check for new updates. No emails or tracking.
-        </small>
-      )}
-      {seen && latest !== seen && (
-        <button
-          onClick={() => {
-            sessionStorage.setItem(key, latest);
-            setSeen(latest);
-          }}
-        >
-          Mark read
-        </button>
-      )}
+      {account ?? (
+        <>
+          {" "}
+          {seen && latest !== seen && (
+            <p role="status">New update since you last checked.</p>
+          )}
+          <button
+            className="back"
+            onClick={() => {
+              if (seen) {
+                sessionStorage.removeItem(key);
+                setSeen(null);
+              } else {
+                sessionStorage.setItem(key, latest);
+                setSeen(latest);
+              }
+            }}
+          >
+            {seen ? "Unfollow" : "Follow in this tab"}
+          </button>
+          {seen && (
+            <small>
+              Reopen this case to check for new updates. No emails or tracking.
+            </small>
+          )}
+          {seen && latest !== seen && (
+            <button
+              onClick={() => {
+                sessionStorage.setItem(key, latest);
+                setSeen(latest);
+              }}
+            >
+              Mark read
+            </button>
+          )}
+        </>
+      )}{" "}
     </section>
   );
 }

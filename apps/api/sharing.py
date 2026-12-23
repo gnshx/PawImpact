@@ -91,3 +91,42 @@ def community(links: list[UUID], conn: DB):
         order by s.id""",
         (links,),
     ).fetchall()
+
+
+def workspace_donor(user):
+    require(user, "donor")
+    check(user["supporter"] is None, "Workspace donor required", 403)
+
+
+@router.get("/following")
+def inbox(conn: DB, user: Actor):
+    workspace_donor(user)
+    return conn.execute(
+        """select c.id,c.animal,c.status,coalesce((c.updates->0->>'date')::timestamptz>f.seen,false) unread,
+     c.updates->0 latest from follows f join published_cases c on c.id=f.campaign
+     where c.room=%s order by unread desc,c.animal,c.id""",
+        (user["room"],),
+    ).fetchall()
+
+
+@router.post("/following/{cid}/{action}")
+def follow(cid: UUID, action: str, conn: DB, user: Actor):
+    workspace_donor(user)
+    check(action in ("follow", "read", "unfollow"), "Unknown action", 422)
+    check(
+        conn.execute(
+            "select id from published_cases where id=%s and room=%s",
+            (cid, user["room"]),
+        ).fetchone(),
+        "Unavailable",
+        404,
+    )
+    if action == "unfollow":
+        conn.execute("delete from follows where campaign=%s", (cid,))
+    elif action == "follow":
+        conn.execute(
+            "insert into follows(campaign) values(%s) on conflict do nothing", (cid,)
+        )
+    else:
+        conn.execute("update follows set seen=now() where campaign=%s", (cid,))
+    return inbox(conn, user)

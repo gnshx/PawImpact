@@ -43,7 +43,7 @@ for (const width of [360, 768, 1440]) {
         page.getByText("No matching approved record."),
       ).toBeVisible();
       await page.getByText("Find supporting details").click();
-      await click("Follow in this tab");
+      await click("Follow updates");
       await click("Unfollow");
     }
     await click("Review contribution");

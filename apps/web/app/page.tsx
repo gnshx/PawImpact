@@ -145,6 +145,27 @@ function Amount({
 let joining: Promise<{ token: string; campaign: string }> | undefined;
 let creating: Promise<Keys> | undefined;
 export default function Page() {
+  const [following, setFollowing] = useState<
+    {
+      id: string;
+      animal: string;
+      unread: boolean;
+      status: string;
+      latest?: { text: string; date: string };
+    }[]
+  >([]);
+  function updateFollow(id?: string, action?: string) {
+    run(async () =>
+      setFollowing(
+        await api(
+          "following" + (id ? "/" + id + "/" + action : ""),
+          keys!.donor,
+          id ? {} : undefined,
+        ),
+      ),
+    );
+  }
+  const followed = following.find((item) => item.id === selected?.id);
   const [unfundedOnly, setUnfundedOnly] = useState(false);
   const [guest, setGuest] = useState(""),
     [sort, setSort] = useState("recommended"),
@@ -212,6 +233,7 @@ export default function Page() {
         else if (r !== "donor") setRows(await api("work", k[r]));
         else if (guest) select(await api("campaigns/" + selected!.id, k.donor));
         else {
+          if (!standalone) setFollowing(await api("following", k.donor));
           const all: Case[] = [];
           for (;;) {
             const page = await api(
@@ -910,6 +932,43 @@ export default function Page() {
           {role === "donor" && !guest && !selected && (
             <>
               {history}
+              {!standalone && following.length > 0 && (
+                <section className="reports">
+                  <h2>
+                    Following · {following.filter((f) => f.unread).length}{" "}
+                    unread
+                  </h2>
+                  <button className="back" onClick={() => updateFollow()}>
+                    Check for updates
+                  </button>
+                  {following.map((f) => (
+                    <article key={f.id}>
+                      <h3>
+                        {f.animal} · {f.status}
+                      </h3>
+                      {f.latest ? (
+                        <p>
+                          {new Date(f.latest.date).toLocaleDateString()} ·{" "}
+                          {f.latest.text}
+                        </p>
+                      ) : (
+                        <p>Waiting for the first approved update.</p>
+                      )}
+                      {f.unread && (
+                        <button onClick={() => updateFollow(f.id, "read")}>
+                          Mark read
+                        </button>
+                      )}
+                      <button
+                        className="back"
+                        onClick={() => updateFollow(f.id, "unfollow")}
+                      >
+                        Unfollow {f.animal}
+                      </button>
+                    </article>
+                  ))}
+                </section>
+              )}
               <div className="bar">
                 <h2>Open campaigns</h2>
                 <label>
@@ -1022,7 +1081,30 @@ export default function Page() {
                   ))}
                   <p>{c.purpose}</p>
                   {role === "donor" && selected && !receipt && (
-                    <Journey c={c} />
+                    <Journey
+                      c={c}
+                      account={
+                        !guest && !standalone ? (
+                          <>
+                            <button
+                              className="back"
+                              onClick={() =>
+                                updateFollow(
+                                  c.id,
+                                  followed ? "unfollow" : "follow",
+                                )
+                              }
+                            >
+                              {followed ? "Unfollow" : "Follow updates"}
+                            </button>
+                            <small>
+                              Approved updates appear in your workspace until it
+                              expires. No emails.
+                            </small>
+                          </>
+                        ) : undefined
+                      }
+                    />
                   )}
                   {role === "shelter" && c.status === "draft" && (
                     <Advice c={c} />

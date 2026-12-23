@@ -235,3 +235,28 @@ def test_insights():
         f"/v1/shelter/campaigns/{cid}/revoke", headers=u["shelter"]
     ).raise_for_status()
     assert client.post("/v1/community", json=[link]).json() == []
+
+
+def test_follow_updates():
+    users = room()
+    cid = publish(users)
+    path = f"/v1/following/{cid}/"
+    donor = users["donor"]
+    assert client.post(path + "follow", headers=room()["donor"]).status_code == 404
+    assert client.get("/v1/following", headers=users["sponsor"]).status_code == 403
+    assert not client.post(path + "follow", headers=donor).json()[0]["unread"]
+    mid = client.post(
+        f"/v1/campaigns/{cid}/messages",
+        headers=users["shelter"],
+        json={"kind": "update", "body": "Meals delivered"},
+    ).json()["id"]
+    assert client.get("/v1/following", headers=donor).json()[0]["latest"] is None
+    client.post(
+        f"/v1/review/messages/{mid}",
+        headers=users["reviewer"],
+        json={"decision": "publish", "reason": "Example checked"},
+    ).raise_for_status()
+    row = client.post(path + "follow", headers=donor).json()[0]
+    assert row["unread"] and row["latest"]["text"] == "Meals delivered"
+    assert not client.post(path + "read", headers=donor).json()[0]["unread"]
+    assert client.post(path + "unfollow", headers=donor).json() == []
